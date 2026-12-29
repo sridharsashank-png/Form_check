@@ -116,6 +116,7 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
 .tpoints{padding-left:18px}.tpoints li{margin:10px 0;line-height:1.5}
 #s-technique .chips{position:sticky;top:58px;background:var(--bg);z-index:2}
 .seg.four button{font-size:13px;padding:0 3px}
+.months{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px;color:var(--tx2)}.months input{width:76px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 10px}h3.sec{margin:0 0 10px}
 
 </style>
 </head>
@@ -266,8 +267,8 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
   <section class="screen" id="s-history" aria-label="History">
     <h1 class="title">Trends</h1>
     <div class="chips" id="histModes"></div>
-    <div class="chips" id="histZoom"></div>
-    <div class="card" id="trendCard"></div>
+    <div class="months"><label for="histMonths">Show the last</label> <input id="histMonths" type="number" inputmode="numeric" min="1" max="240" step="1" placeholder="all"> <span>months</span> <button type="button" class="chip" id="histAll">Show all</button></div>
+    <div id="trendCard"></div>
   </section>
 
   <!-- ARCHIVE -->
@@ -2371,7 +2372,7 @@ function saveHistory(entry) {
 }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function entryTitle(e) { return e.title || `${e.modeName} · ${new Date(e.date).toLocaleDateString()}`; }
-let histFilter = 'all', histZoom = 10;
+let histFilter = 'all', histMonths = 0;
 function trendSVG(entries, title, o) {
   o = Object.assign({ get: e => e.score, max: 100, unit: '', what: 'score', note: '' }, o || {});
   const W = 640, H = 210, pl = 34, pr = 16, pt = 26, pb = 28;
@@ -2393,20 +2394,27 @@ function renderHistory() {
   if (histFilter !== 'all' && !used.some(m => m.id === histFilter)) histFilter = 'all';
   $('#histModes').innerHTML = [`<button type="button" class="chip${histFilter === 'all' ? ' on' : ''}" data-hf="all">All</button>`]
     .concat(used.map(m => `<button type="button" class="chip${histFilter === m.id ? ' on' : ''}" data-hf="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
-  $('#histZoom').innerHTML = [[10, 'Last 10'], [30, 'Last 30'], [0, 'All']].map(([v, l]) => `<button type="button" class="chip${histZoom === v ? ' on' : ''}" data-hz="${v}">${l}</button>`).join('');
-  const charts = (histFilter === 'all' ? used : used.filter(m => m.id === histFilter)).map(m => {
-    let list = h.filter(e => FC.modeById(e.mode) === m).sort((a, b) => a.date.localeCompare(b.date));
-    if (histZoom) list = list.slice(-histZoom);
-    let out = trendSVG(list, `${m.icon} ${m.name}`);
+  const since = histMonths > 0 ? (() => { const d = new Date(); d.setMonth(d.getMonth() - histMonths); return d.toISOString(); })() : '';
+  $('#histAll').classList.toggle('on', !histMonths);
+  const chartFor = m => {
+    const list = h.filter(e => FC.modeById(e.mode) === m && e.date >= since).sort((a, b) => a.date.localeCompare(b.date));
+    if (!list.length) return '';
+    let out = trendSVG(list, `${m.icon} ${m.name}: score`);
     const sp = list.filter(e => e.summary && e.summary.handSpeedKmh != null);
     if (sp.length) {
       const top = Math.max(...sp.map(e => e.summary.handSpeedKmh));
-      out += trendSVG(sp, `${m.icon} ${m.name}: average hand speed (km/h)`, { get: e => e.summary.handSpeedKmh, max: Math.max(20, Math.ceil(top * 1.25 / 10) * 10), unit: ' km/h', what: 'hand speed',
+      out += trendSVG(sp, `${m.icon} ${m.name}: average wrist speed (km/h)`, { get: e => e.summary.handSpeedKmh, max: Math.max(20, Math.ceil(top * 1.25 / 10) * 10), unit: ' km/h', what: 'hand speed',
         note: 'Wrist speed at contact, measured from the video (not racket speed). Only compare sessions filmed the same way: same distance, angle and frame rate.' });
     }
-    return out;
-  }).join('<hr class="sep">');
-  $('#trendCard').innerHTML = charts ? charts + '<p class="hint center">Tap a point to open that session.</p>' : '<p class="hint center">No sessions yet. Analyse a clip and your scores will show up here.</p>';
+    return `<div class="chart">${out}</div>`;
+  };
+  const shown = histFilter === 'all' ? used : used.filter(m => m.id === histFilter);
+  const sections = [['tennis', '🎾 Tennis'], ['gym', '🏋️ Gym']].map(([g, name]) => {
+    const charts = shown.filter(m => m.group === g).map(chartFor).filter(Boolean);
+    return charts.length ? `<div class="card"><h3 class="sec">${name}</h3>${charts.join('<hr class="sep">')}</div>` : '';
+  }).join('');
+  $('#trendCard').innerHTML = sections ? sections + '<p class="hint center">Tap a point to open that session.</p>'
+    : `<div class="card"><p class="hint center">${h.length ? `No sessions in the last ${histMonths} month${histMonths === 1 ? '' : 's'}. Tap Show all to see older ones.` : 'No sessions yet. Analyse a clip and your scores will show up here.'}</p></div>`;
 }
 let archFilter = 'all';
 function renderArchive() {
@@ -2436,10 +2444,11 @@ function openSession(id) {
   $('#sessBody').innerHTML = e.v === 2 ? analysisHTML(e, false)
     : `<div class="card"><div class="summary"><div class="ring" style="--p:${e.score || 0};--c:${scoreColor(e.score)}"><b>${e.score}</b><small>/ 100</small></div><div><div class="verdict">${e.count} items</div><div class="hint">Saved before archive details existed, so only the score and main fix were kept.</div></div></div>${e.mainFix ? `<div class="fix"><b>Main fix</b>${esc(e.mainFix)}</div>` : ''}</div>`;
 }
+document.addEventListener('input', e => { if (e.target.id !== 'histMonths') return; const v = Math.floor(Number(e.target.value)); histMonths = v > 0 ? Math.min(240, v) : 0; renderHistory(); });
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openSession(o.dataset.open); return; }
   const f = e.target.closest('[data-hf]'); if (f) { histFilter = f.dataset.hf; renderHistory(); return; }
-  const z = e.target.closest('[data-hz]'); if (z) { histZoom = Number(z.dataset.hz); renderHistory(); return; }
+  if (e.target.closest('#histAll')) { histMonths = 0; $('#histMonths').value = ''; renderHistory(); return; }
   const a = e.target.closest('[data-af]'); if (a) { archFilter = a.dataset.af; renderArchive(); return; }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest && e.target.closest('g[data-open]'); if (o) openSession(o.dataset.open); } });
