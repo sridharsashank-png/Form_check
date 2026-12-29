@@ -103,6 +103,14 @@ svg.trend{width:100%;height:auto;display:block}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;opacity:0;transition:.2s;z-index:9;max-width:90vw;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (min-width:640px){.mode-grid{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+.checklist{margin:4px 0 2px}.crow{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}.crow:first-child{border-top:0}.crow b{font-size:14px}
+.stats1{margin-top:10px;display:grid;gap:8px;font-size:14px}.stats1>div{background:var(--bg);border-radius:10px;padding:8px 10px}
+a.ext{color:var(--acc2);white-space:nowrap}
+.card.cam .chips{padding-bottom:0}
+button.hist{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;cursor:pointer}
+hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+svg.trend g.pt{cursor:pointer}
+.num.wide{flex:1}
 
 </style>
 </head>
@@ -129,7 +137,7 @@ svg.trend{width:100%;height:auto;display:block}
     <h1 id="setupTitle" class="title"></h1>
 
     <div class="card">
-      <label class="lbl">Your height <span class="hint">calibrates pixels to cm</span></label>
+      <label class="lbl">Your height <span class="hint">calibrates pixels to cm · blank = 5′11″</span></label>
       <div class="seg" id="unitSeg" role="group" aria-label="Height unit">
         <button type="button" data-unit="ftin">ft / in</button><button type="button" data-unit="cm">cm</button>
       </div>
@@ -147,10 +155,10 @@ svg.trend{width:100%;height:auto;display:block}
       <label class="lbl">Handedness</label>
       <div class="seg" data-opt="hand"><button type="button" data-v="R">Right-handed</button><button type="button" data-v="L">Left-handed</button></div>
     </div>
-    <div class="card" id="optCamera">
-      <label class="lbl">Camera angle</label>
-      <div class="seg three" data-opt="camera"><button type="button" data-v="behind">Behind</button><button type="button" data-v="side">Side</button><button type="button" data-v="45">45°</button></div>
-      <p class="hint" id="camHint"></p>
+    <div class="card" id="optServe">
+      <label class="lbl">Serve type</label>
+      <div class="seg three" data-opt="serveType"><button type="button" data-v="flat">Flat</button><button type="button" data-v="slice">Slice</button><button type="button" data-v="kick">Kick</button></div>
+      <p class="hint">Racket angle and spin can't be seen by body tracking, so slice and kick serves get a self-check cue instead of a score for those parts.</p>
     </div>
     <div class="card" id="optArm">
       <label class="lbl">Working arm</label>
@@ -191,6 +199,9 @@ svg.trend{width:100%;height:auto;display:block}
     <h1 class="title">Your clip</h1>
     <div class="stage"><video id="trimVideo" playsinline muted controls preload="auto"></video></div>
     <div class="card">
+      <label class="lbl" for="clipTitle">Title</label>
+      <label class="num wide"><input id="clipTitle" type="text" maxlength="80" style="font-size:17px;font-weight:600" placeholder="e.g. Forehand, Tuesday practice"></label>
+      <p class="hint">Saved with the analysis in your Archive, together with the video's file name and date so you can find it in your gallery.</p>
       <div class="kv"><span>Length</span><b id="clipLen">–</b></div>
       <div class="kv"><span>Video frame rate</span><b id="clipFps">measuring…</b></div>
       <div class="kv"><span>Will analyse</span><b id="clipPlan">–</b></div>
@@ -238,20 +249,40 @@ svg.trend{width:100%;height:auto;display:block}
     <div class="chips" id="keyChips"></div>
     <div id="resBody"></div>
     <details class="card guide"><summary>🧮 How scoring works</summary><div id="resScoring"></div></details>
-    <div class="actions"><button class="btn big" data-go="setup" type="button">Analyse another clip</button><button class="btn big" data-go="history" type="button">History &amp; trends</button></div>
+    <div class="actions"><button class="btn big" data-go="setup" type="button">Analyse another clip</button><button class="btn big" data-go="archive" type="button">Archive</button></div>
   </section>
 
   <!-- HISTORY -->
   <section class="screen" id="s-history" aria-label="History">
-    <h1 class="title">History</h1>
+    <h1 class="title">Trends</h1>
     <div class="chips" id="histModes"></div>
+    <div class="chips" id="histZoom"></div>
     <div class="card" id="trendCard"></div>
-    <div id="histList"></div>
+  </section>
+
+  <!-- ARCHIVE -->
+  <section class="screen" id="s-archive" aria-label="Archive">
+    <h1 class="title">Archive</h1>
+    <div class="chips" id="archModes"></div>
+    <div id="archList"></div>
     <div class="actions">
-      <button class="btn big" id="btnExport" type="button">⬇️ Export JSON</button>
-      <button class="btn big danger" id="btnClearAll" type="button">Delete all history</button>
+      <button class="btn big" id="btnExport" type="button">⬇️ Export backup (JSON)</button>
+      <label class="btn big" for="fileImport">⬆️ Import backup</label>
+      <input id="fileImport" type="file" accept="application/json,.json" class="visually-hidden">
+      <button class="btn big danger" id="btnClearAll" type="button">Delete all sessions</button>
     </div>
-    <p class="hint center">History lives only in this browser (localStorage): date, mode, scores and main fix. No video is ever stored.</p>
+    <p class="hint center">Analyses are saved only in this browser. Videos are never stored: each session keeps the file name and date so you can find the clip in your gallery. Export a backup to keep them safe or move them to another phone or browser.</p>
+  </section>
+
+  <!-- ONE ARCHIVED SESSION -->
+  <section class="screen" id="s-session" aria-label="Saved analysis">
+    <button class="back" data-go="archive" type="button">‹ Archive</button>
+    <div class="row" style="margin-top:4px"><label class="num wide"><input id="sessTitle" type="text" maxlength="80" style="font-size:18px;font-weight:700" aria-label="Title"></label><button class="btn" id="sessSave" type="button">Save</button></div>
+    <p class="hint" id="sessMeta"></p>
+    <div class="card" id="sessFile"></div>
+    <button class="btn big primary hidden" id="sessLive" type="button">▶ Open with video</button>
+    <div id="sessBody"></div>
+    <div class="actions"><button class="btn danger" id="sessDel" type="button">Delete this session</button></div>
   </section>
 
   <!-- ABOUT -->
@@ -261,7 +292,7 @@ svg.trend{width:100%;height:auto;display:block}
       <h3>🔒 Your video never leaves this device</h3>
       <p>Pose detection runs in your browser with Google MediaPipe. The app never sends video, frames or results anywhere: there's no server, no account and no analytics. A Content-Security-Policy in the page lets it connect only to itself, the MediaPipe library on jsDelivr and the model file on Google's storage, so even a bug couldn't upload your video elsewhere.</p>
       <p>The only downloads are the pose library (from jsDelivr) and the model (from Google). Those servers see an ordinary download request from your device, never your video. After your first analysis (or tapping "Download for offline use" below) they're cached, and with the included <code>sw.js</code> the whole app then works offline.</p>
-      <p>History (date, mode, scores, main fix) is saved in this browser's localStorage only. Raw video is never stored.</p>
+      <p>Your archive (title, date, mode, scores, pass/warning/miss results, fixes, and the video's file name and date) is saved in this browser's localStorage only. Raw video is never stored.</p>
       <div class="kv"><span>Offline status</span><b id="offlineStatus">checking…</b></div>
       <div class="kv"><span>Pose model cache</span><b id="modelStatus">checking…</b></div>
       <div class="actions"><button class="btn" id="btnOffline" type="button">Download for offline use</button></div>
@@ -284,7 +315,7 @@ svg.trend{width:100%;height:auto;display:block}
 <nav class="tabs" aria-label="Main">
   <button type="button" data-tab="home" class="active">🏋️<span>Train</span></button>
   <button type="button" data-tab="history">📈<span>History</span></button>
-  <button type="button" data-tab="about">🔒<span>Privacy</span></button>
+  <button type="button" data-tab="archive">🗂️<span>Archive</span></button>
 </nav>
 <video id="workVideo" playsinline muted preload="auto" aria-hidden="true" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -502,7 +533,7 @@ function chainPx(f) {
   return len2(sub(P(f, S.ANK), P(f, S.KNEE))) + len2(sub(P(f, S.KNEE), P(f, S.HIP))) + len2(sub(hipM, shM)) + len2(sub(shM, P(f, 0)));
 }
 function calibrate(ctx) {
-  const H = Number(ctx.settings.heightCm) || 170;
+  const H = Number(ctx.settings.heightCm) || 180.3; // default 5 ft 11 in
   const ch = ctx.S('chain', chainPx, 0, 0);
   const c90 = pct(ch, 90);
   const ok = isNum(c90) && valid(ch).length >= 5;
@@ -549,7 +580,8 @@ const NA = (why) => ({ status: 'na', value: '—', detail: why || 'Could not be 
 function runChecks(defs, ctx, item) {
   const results = defs.map(d => {
     let r; try { r = d.measure(ctx, item) || NA(); } catch (e) { r = NA('Measurement failed: ' + e.message); }
-    r.id = d.id; r.label = d.label; r.weight = d.weight || 0;
+    const hand = ctx.settings && ctx.settings.hand === 'L' ? 'L' : 'R';
+    r.id = d.id; r.label = fill(d.label, hand); r.fix = fill(r.fix, hand); r.drill = fill(r.drill, hand); r.weight = d.weight || 0;
     r.deduction = r.status === 'fail' ? r.weight : r.status === 'warn' ? Math.round(r.weight / 2) : 0;
     if (r.status === 'info') r.deduction = 0;
     return r;
@@ -560,10 +592,18 @@ function runChecks(defs, ctx, item) {
   const scored = results.filter(r => r.deduction > 0).sort((a, b) => b.deduction - a.deduction || b.weight - a.weight);
   const top = scored[0];
   return { checks: results, score, measuredWeight: wSum, deductions: ded,
-    fix: top ? top.fix : null, fixCheck: top ? top.id : null, drill: top ? top.drill || null : null,
+    fix: top ? top.fix : null, fixCheck: top ? top.id : null, drill: top ? top.drill || null : null, link: top ? top.link || null : null,
     unscoredReason: score == null ? 'Too few checks could be measured reliably, so no score was given.' : null };
 }
 FC.runChecks = runChecks;
+// Words that name the actual limb for the player's handedness (used in serve text).
+function sideWords(hand) {
+  const hit = hand === 'L' ? 'left' : 'right', toss = hand === 'L' ? 'right' : 'left';
+  return { '{HIT_ARM}': `${hit} arm (hitting arm)`, '{TOSS_ARM}': `${toss} arm (tossing arm)`, '{HIT_SIDE}': hit, '{TOSS_SIDE}': toss,
+    '{FRONT_FOOT}': `${toss} foot (front foot)`, '{Hit}': hit[0].toUpperCase() + hit.slice(1), '{Toss}': toss[0].toUpperCase() + toss.slice(1) };
+}
+function fill(text, hand) { if (!text) return text; const w = sideWords(hand); return String(text).replace(/\{[A-Za-z_]+\}/g, k => w[k] || k); }
+FC.fill = fill;
 
 function summarize(items, defs) {
   const scored = items.filter(it => it.score != null);
@@ -582,7 +622,7 @@ function summarize(items, defs) {
     // use the fix text from the item with the biggest deduction on that check
     affected.sort((a, b) => b.checks.find(c => c.id === id).deduction - a.checks.find(c => c.id === id).deduction);
     const c = affected[0].checks.find(c => c.id === id);
-    out.mainFix = { id, label: def ? def.label : id, text: c.fix, count: affected.length, drill: c.drill || null };
+    out.mainFix = { id, label: def ? def.label : id, text: c.fix, count: affected.length, drill: c.drill || null, link: c.link || null };
   } else {
     out.mainFix = { id: null, label: 'Keep it up', text: 'Every measured check passed. Add a little weight or a harder variation next set and film again.', count: 0 };
   }
@@ -693,11 +733,7 @@ function analyzeReps(ctx, mode) {
     rep.title = tag;
     rep.headline = `${f1(rep.lift)}s up · ${f1(rep.hold)}s hold · ${f1(rep.lower)}s down`;
     rep.phases = [{ name: 'Lift', s: rep.lift }, { name: 'Squeeze/hold', s: rep.hold }, { name: 'Lower', s: rep.lower }];
-    rep.metrics = [
-      ['Range of motion', `${r0(rep.sigMin)}° → ${r0(rep.sigMax)}° (${r0(rep.rom)}°)`],
-      ['Avg lifting speed', `${r0(rep.avgVel)}°/s`],
-      ['Peak joint speed', `${r0(rep.peakVel)}°/s`]
-    ].concat(rep.extraRows || []);
+    rep.stats = [];
     result.items.push(rep);
   });
   result.summary = summarize(result.items, mode.checks);
@@ -763,77 +799,110 @@ function domFromSpeed(ctx, hand) {
 }
 
 /* ---------- groundstroke analyzer ---------- */
+const LINKS = {
+  chain: { url: 'https://www.playerdevelopment.usta.com/Improve-Your-Game/Sport-Science/114390_Technique_The_Kinetic_Chain', label: 'USTA: the kinetic chain explained' },
+  weight: { url: 'https://www.sportplan.net/drills/Tennis/Forehand-Drills/Weight-Transfer-camtennis124.jsp', label: 'Sportplan: weight-transfer drill (diagram)' },
+  split: { url: 'https://www.head.com/en/rs/stories/footwork-drills', label: 'HEAD: footwork drill videos (split step)' },
+  slice: { url: 'https://www.usta.com/en/home/improve/tips-and-instruction/national/tennis-techniques--hitting-the-slice-backhand.html', label: 'USTA: slice backhand drills (video)' },
+  kick: { url: 'https://www.top-tennis-training.com/?p=37930', label: 'Top Tennis Training: kick serve drills' }
+};
+FC.LINKS = LINKS;
 function analyzeGroundstroke(ctx, mode) {
-  const st = ctx.settings; const hand = st.hand === 'L' ? 'L' : 'R'; const cam = st.camera || 'side';
+  const st = ctx.settings; const hand = st.hand === 'L' ? 'L' : 'R';
   const quality = assessQuality(ctx, [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 0]);
   calibrate(ctx);
   const result = { kind: 'swings', quality, calib: ctx.calib, items: [], events: [], notes: ctx.notes };
   if (!quality.ok) return result;
+  const isFH = mode.stroke === 'forehand', isSlice = mode.stroke === 'slice', isBH = !isFH;
   const { fast, sp } = domFromSpeed(ctx, hand);
-  let dom = hand, hit;
-  if (mode.twoHanded) {
-    hit = wristSpeedSeries(ctx, 'w2', f => need(f, [15, 16]) ? mid(P(f, 15), P(f, 16)) : null);
-  } else {
-    dom = fast;
-    if (fast !== hand) ctx.notes.push(`Your faster arm was labelled ${fast === 'L' ? 'left' : 'right'} but you set ${hand === 'L' ? 'left' : 'right'}-handed. The pose model sometimes swaps left/right (common when filmed from behind), so the faster arm was used as your hitting arm.`);
-    hit = sp[dom];
+  // swings are found on whichever wrist is moving fastest (works for one- and two-handed strokes)
+  const both = new Float64Array(ctx.n), bothVx = new Float64Array(ctx.n);
+  for (let i = 0; i < ctx.n; i++) {
+    const a = sp.L.sp[i], b = sp.R.sp[i];
+    const useR = !(a > b) || isNaN(a);
+    both[i] = useR ? b : a; bothVx[i] = useR ? sp.R.vx[i] : sp.L.vx[i];
   }
-  ctx.side = dom;
-  const D = SIDE[dom], N = SIDE[other(dom)];
-  const isFH = mode.stroke === 'forehand';
-  const back = isFH ? D : N, front = isFH ? N : D;
-  const frontTrue = isFH ? (hand === 'R' ? 'left' : 'right') : (hand === 'R' ? 'right' : 'left');
-  let { peaks } = findSpeedPeaks(ctx, hit.sp, 0.9, 150);
+  let { peaks } = findSpeedPeaks(ctx, both, 0.9, 150);
+  if (!peaks.length) { result.noItems = 'No swings found (the hitting hand never moved fast). Film full-speed swings, and make sure your hitting arm is visible.'; return result; }
+  // camera angle: from the direction the hand travels at contact (model's 3D estimate):
+  // across the frame = side view, into/out of the frame = behind/front, in between = 45 degrees
+  let cam = st.camera && st.camera !== 'auto' ? st.camera : null, zSign = 1;
+  {
+    const angs = [], zs = [];
+    for (const c of peaks) {
+      const fa = ctx.frames[Math.max(0, c - 1)], fb = ctx.frames[Math.min(ctx.n - 1, c + 1)];
+      if (!fa.ok || !fb.ok) continue;
+      const w = sp.R.sp[c] >= sp.L.sp[c] ? 16 : 15;
+      const v = sub(Wd(fb, w), Wd(fa, w)); const h = Math.hypot(v.x, v.z); if (h < 1e-4) continue;
+      angs.push(Math.atan2(Math.abs(v.z), Math.abs(v.x)) * DEG); zs.push(Math.sign(v.z) * h);
+    }
+    const m = angs.length ? median(Float64Array.from(angs)) : NaN;
+    zSign = Math.sign(zs.reduce((a, b) => a + b, 0)) || 1;
+    const det = !isNum(m) ? 'side' : m < 30 ? 'side' : m > 60 ? 'behind' : '45';
+    const sure = isNum(m) && (m < 22 || m > 68 || (m > 38 && m < 52));
+    result.camera = { view: cam || det, detected: det, auto: !cam, sure: !cam && sure };
+    if (!cam) cam = det;
+  }
   if (cam === 'side' && peaks.length > 1) {
-    // in a side view every real swing moves the hand the same way across the frame; recovery moves go the other way
-    let w = 0; for (const c of peaks) w += Math.sign(hit.vx[c]) * hit.sp[c];
+    let w = 0; for (const c of peaks) w += Math.sign(bothVx[c]) * both[c];
     const dirMain = Math.sign(w) || 1;
-    const kept = peaks.filter(c => Math.sign(hit.vx[c]) === dirMain);
+    const kept = peaks.filter(c => Math.sign(bothVx[c]) === dirMain);
     if (kept.length < peaks.length) ctx.notes.push(`Ignored ${peaks.length - kept.length} fast hand movement(s) going the opposite way (racket recovery, not a swing).`);
     peaks = kept;
   }
   if (!peaks.length) { result.noItems = 'No swings found (the hitting hand never moved fast). Film full-speed swings, and make sure your hitting arm is visible.'; return result; }
+  if (isFH && fast !== hand) ctx.notes.push(`Your faster arm was labelled ${fast === 'L' ? 'left' : 'right'} but you set ${hand === 'L' ? 'left' : 'right'}-handed. The pose model sometimes swaps left/right (common from behind), so the faster arm was used as your hitting arm.`);
   const tp = torsoPx(ctx);
   const yawS = unwrapDeg(Float64Array.from(ctx.S('yawS', f => need(f, [11, 12]) ? yawDeg(f, 11, 12) : NaN))); const yS = smooth(yawS, ctx.secs(0.03));
   const yawH = unwrapDeg(Float64Array.from(ctx.S('yawH', f => need(f, [23, 24]) ? yawDeg(f, 23, 24) : NaN))); const yH = smooth(yawH, ctx.secs(0.03));
   const wS = deriv(yS, ctx.t), wH = deriv(yH, ctx.t);
   const comX = ctx.S('comX', f => { const h = hipMidImg(f); return h ? h.x : NaN; }, 0.04);
-  const comY = ctx.S('comY', f => { const h = hipMidImg(f); return h ? h.y : NaN; }, 0.04);
-  const vComX = deriv(comX, ctx.t), vComY = deriv(comY, ctx.t);
-  const reqIdx = [11, 12, D.EL, D.WR, 23, 24, 25, 26, 27, 28];
-  const visS = series(ctx.frames, f => reqIdx.reduce((s, i) => s + vis(f, i), 0) / reqIdx.length);
+  const vComX = deriv(comX, ctx.t);
+  const wristGap = ctx.S('wristGap', f => need(f, [15, 16], 0.3) ? len(sub(Wd(f, 15), Wd(f, 16))) : NaN, 0.03);
+  const nx = ctx.S('noseX', f => vis(f, 0) > 0.4 ? P(f, 0).x : NaN, 0.03), ny = ctx.S('noseY', f => vis(f, 0) > 0.4 ? P(f, 0).y : NaN, 0.03);
+  const lean = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.05);
 
   peaks.forEach((c, k) => {
     const sw = { index: k + 1, contact: c, title: `Swing ${k + 1}` };
+    // grip (backhand only): hands together through contact = two-handed
+    let grip = isFH ? 'one-handed' : isSlice ? 'one-handed' : null;
+    if (!grip) {
+      const g = median(wristGap, c - ctx.secs(0.2), c);
+      grip = !isNum(g) ? 'unsure' : g < 0.2 ? 'two-handed' : g > 0.32 ? 'one-handed' : 'unsure';
+      sw.wristGapCm = g * 100;
+    }
+    sw.grip = grip;
+    const two = grip === 'two-handed';
+    const dom = two ? hand : fast;
+    const D = SIDE[dom], N = SIDE[other(dom)];
+    const back = isFH ? D : N, front = isFH ? N : D;
+    const frontTrue = isFH ? (hand === 'R' ? 'left' : 'right') : (hand === 'R' ? 'right' : 'left');
+    const hw = f => two ? mid(P(f, 15), P(f, 16)) : P(f, D.WR);
+    const hwW = f => two ? mid(Wd(f, 15), Wd(f, 16)) : Wd(f, D.WR);
     const i0 = Math.max(0, c - ctx.secs(1.0)), i1 = Math.min(ctx.n - 1, c + ctx.secs(0.8));
-    // loading = max coil relative to contact
     let L = -1, best = -1;
     for (let i = i0; i <= c - ctx.secs(0.06); i++) { const d = Math.abs(yS[i] - yS[c]); if (!isNaN(d) && d > best) { best = d; L = i; } }
     if (L < 0) L = Math.max(i0, c - ctx.secs(0.4));
     sw.load = L;
-    // world forward direction d (x,z) and image forward sign
-    const fsign = Math.sign(hit.vx[c]) || 1;
+    const fsign = Math.sign(bothVx[c]) || 1;
     let d;
     if (cam === 'side') d = { x: fsign, z: 0 };
-    else if (cam === 'behind') d = { x: 0, z: 1 };
+    else if (cam === 'behind') d = { x: 0, z: zSign };
     else {
       const f0 = ctx.frames[Math.max(0, c - 1)], f1_ = ctx.frames[Math.min(ctx.n - 1, c + 1)];
-      const a = mode.twoHanded ? mid(Wd(f0, 15), Wd(f0, 16)) : Wd(f0, D.WR), b = mode.twoHanded ? mid(Wd(f1_, 15), Wd(f1_, 16)) : Wd(f1_, D.WR);
-      const vx = b.x - a.x, vz = b.z - a.z, m = Math.hypot(vx, vz) || 1; d = { x: vx / m, z: vz / m };
+      const a = hwW(f0), b = hwW(f1_); const vx = b.x - a.x, vz = b.z - a.z, m = Math.hypot(vx, vz) || 1; d = { x: vx / m, z: vz / m };
     }
-    Object.assign(sw, { d, fsign, cam, back, front, frontTrue, dom, D, N, isFH, tp,
+    Object.assign(sw, { d, fsign, cam, back, front, frontTrue, dom, D, N, isFH, isSlice, tp,
       shoulderTurn: Math.abs(yS[c] - yS[L]), hipTurn: Math.abs(yH[c] - yH[L]) });
-    // coil (hip-shoulder separation) around loading
     let coil = NaN;
     for (let i = Math.max(0, L - ctx.secs(0.15)); i <= Math.min(ctx.n - 1, L + ctx.secs(0.15)); i++) { const s_ = Math.abs(wrap180(yS[i] - yH[i])); if (isNum(s_)) coil = isNum(coil) ? Math.max(coil, s_) : s_; }
     sw.coil = coil;
     const dir = Math.sign(yS[c] - yS[L]) || 1;
     const jEnd = Math.min(ctx.n - 1, c + ctx.secs(0.08));
     const dwH = wH.map(x => x * dir), dwS = wS.map(x => x * dir);
-    sw.tH = argmax(dwH, L, jEnd); sw.tS = argmax(dwS, L, jEnd); sw.tA = argmax(hit.sp, L, jEnd);
+    sw.tH = argmax(dwH, L, jEnd); sw.tS = argmax(dwS, L, jEnd); sw.tA = argmax(both, L, jEnd);
     sw.peakWH = at(dwH, sw.tH); sw.peakWS = at(dwS, sw.tS);
-    sw.handSpeed = hit.sp[c];
-    // weight transfer
+    sw.handSpeed = both[c];
     const fL = ctx.frames[L], fC = ctx.frames[c];
     const uAt = (f) => {
       if (!need(f, [back.ANK, front.ANK, 23, 24], 0.3)) return { u: NaN, sep: NaN };
@@ -844,7 +913,6 @@ function analyzeGroundstroke(ctx, mode) {
     sw.uL = uL.u; sw.uC = uC.u; sw.feetSepPx = uL.sep;
     sw.comFwdCm = (comX[c] - comX[L]) * fsign / ctx.pxPerCmAt(c);
     sw.comVelFwd = vComX[c] * fsign / ctx.pxPerCmAt(c);
-    // stance (world)
     if (need(fL, [back.ANK, front.ANK], 0.3)) {
       const v = sub(Wd(fL, front.ANK), Wd(fL, back.ANK));
       const sd = trueSideVec(d, frontTrue);
@@ -852,15 +920,25 @@ function analyzeGroundstroke(ctx, mode) {
       sw.stanceAng = Math.atan2(lat, fwd) * DEG; sw.feetDist = Math.hypot(v.x, v.z);
       sw.stance = sw.feetDist < 0.15 ? 'unclear' : sw.stanceAng >= 55 ? 'open' : sw.stanceAng >= 20 ? 'semi-open' : sw.stanceAng > -20 ? 'neutral' : 'closed';
     } else sw.stance = 'unclear';
-    // knee bend at loading (back leg)
     const knee = ctx.S('knee' + back.KNEE, f => need(f, [back.HIP, back.KNEE, back.ANK], 0.3) ? angle3(Wd(f, back.HIP), Wd(f, back.KNEE), Wd(f, back.ANK)) : NaN, 0.05);
     sw.kneeLoad = minOf(knee, L - ctx.secs(0.12), L + ctx.secs(0.12));
-    // contact point
-    const hw = f => mode.twoHanded ? mid(P(f, 15), P(f, 16)) : P(f, D.WR);
-    const hwW = f => mode.twoHanded ? mid(Wd(f, 15), Wd(f, 16)) : Wd(f, D.WR);
     if (cam === 'side') sw.contactCm = (hw(fC).x - P(fC, front.HIP).x) * fsign / ctx.pxPerCmAt(c);
     else { const r = sub(hwW(fC), Wd(fC, front.HIP)); sw.contactCm = (r.x * d.x + r.z * d.z) * 100; }
-    // follow-through
+    // swing path into contact: lowest and highest hand point in the 0.35 s before contact (image y grows downward)
+    let lo = -Infinity, hi = Infinity;
+    for (let i = Math.max(0, c - ctx.secs(0.35)); i <= c; i++) { const f = ctx.frames[i]; if (!f.ok) continue; const y = hw(f).y; if (isNum(y)) { lo = Math.max(lo, y); hi = Math.min(hi, y); } }
+    const yc = fC.ok ? hw(fC).y : NaN;
+    sw.pathRiseCm = (lo - yc) / ctx.pxPerCmAt(c);   // > 0: hand came up from below
+    sw.pathDropCm = (yc - hi) / ctx.pxPerCmAt(c);   // > 0: hand came down from above
+    // extension (slice): arm straightness at and just after contact, and hand travel toward the target after contact
+    const elb = ctx.S('elb' + D.EL, f => need(f, [D.SH, D.EL, D.WR], 0.3) ? angle3(Wd(f, D.SH), Wd(f, D.EL), Wd(f, D.WR)) : NaN, 0.03);
+    sw.elbowContact = elb[c];
+    sw.elbowAfter = minOf(elb, c, Math.min(ctx.n - 1, c + ctx.secs(0.2)));
+    const cE = Math.min(ctx.n - 1, c + ctx.secs(0.3)), fE = ctx.frames[cE];
+    if (fE.ok && fC.ok) {
+      if (cam === 'side') sw.extendCm = (hw(fE).x - hw(fC).x) * fsign / ctx.pxPerCmAt(c);
+      else { const r = sub(hwW(fE), hwW(fC)); sw.extendCm = (r.x * d.x + r.z * d.z) * 100; }
+    }
     const fin = isFH ? N : D;
     let hiY = Infinity, hiI = c;
     for (let i = c; i <= i1; i++) { const f = ctx.frames[i]; if (!f.ok || !need(f, [11, 12])) continue; const y = hw(f).y - mid(P(f, 11), P(f, 12)).y; if (y < hiY) { hiY = y; hiI = i; } }
@@ -868,32 +946,29 @@ function analyzeGroundstroke(ctx, mode) {
     const fF = ctx.frames[i1];
     sw.finishAcross = fF.ok ? len(sub(hwW(fF), Wd(fF, fin.SH))) < len(sub(hwW(fF), Wd(fF, (fin === N ? D : N).SH))) : null;
     sw.finish = i1;
-    // head stability
-    const nx = ctx.S('noseX', f => vis(f, 0) > 0.4 ? P(f, 0).x : NaN, 0.03), ny = ctx.S('noseY', f => vis(f, 0) > 0.4 ? P(f, 0).y : NaN, 0.03);
     let hm = 0; const h0 = Math.max(0, c - ctx.secs(0.1)), h1 = Math.min(ctx.n - 1, c + ctx.secs(0.1));
     for (let i = h0; i <= h1; i++) { const dd = Math.hypot(nx[i] - nx[h0], ny[i] - ny[h0]); if (isNum(dd)) hm = Math.max(hm, dd); }
     sw.headMoveCm = hm / ctx.pxPerCmAt(c);
-    const lean = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.05);
     sw.finishLean = at(lean, Math.min(ctx.n - 1, c + ctx.secs(0.6)));
-    sw.conf = mean(visS, L, Math.min(ctx.n - 1, c + ctx.secs(0.3)));
+    const reqIdx = [11, 12, D.EL, D.WR, 23, 24, 25, 26, 27, 28];
+    let cs = 0, cn = 0;
+    for (let i = L; i <= Math.min(ctx.n - 1, c + ctx.secs(0.3)); i++) { const f = ctx.frames[i]; cs += reqIdx.reduce((s, j) => s + vis(f, j), 0) / reqIdx.length; cn++; }
+    sw.conf = cn ? cs / cn : 0;
     result.events.push({ t: ctx.t[L], label: `Swing ${k + 1} loading`, item: k + 1 }, { t: ctx.t[c], label: `Swing ${k + 1} contact`, item: k + 1, key: true }, { t: ctx.t[i1], label: `Swing ${k + 1} finish`, item: k + 1 });
-    if (sw.conf < 0.5) Object.assign(sw, { checks: [], score: null, unscoredReason: `Pose confidence was low around this swing (${Math.round(sw.conf * 100)}%), so it was not scored.` });
+    if (sw.conf < 0.5) Object.assign(sw, { checks: [], score: null, unscoredReason: `Your body wasn't tracked clearly enough around this swing (${Math.round(sw.conf * 100)}% confidence), so it wasn't scored.` });
     else Object.assign(sw, runChecks(mode.checks, ctx, sw));
-    sw.headline = `${(CHECKS.weightTransfer.verdict(sw) || {}).word || 'Weight transfer n/a'} · ${sw.stance} stance`;
-    sw.metrics = [
-      ['Hand speed at contact (approx.)', `${r0(sw.handSpeed / 100 * 3.6)} km/h (${f1(sw.handSpeed / 100)} m/s)`],
-      ['Shoulder turn load→contact', `${r0(sw.shoulderTurn)}°`], ['Hip turn load→contact', `${r0(sw.hipTurn)}°`],
-      ['Hip-shoulder separation at loading', `${r0(sw.coil)}°`],
-      ['Stance', `${sw.stance}${isNum(sw.stanceAng) ? ` (${r0(sw.stanceAng)}°)` : ''}`],
-      ['Back knee at loading', `${r0(sw.kneeLoad)}°`],
-      ['Frame interval', `${r0(ctx.dt * 1000)} ms (timing can't be finer than this)`]
-    ];
+    const v = CHECKS.weightTransfer.verdict(sw);
+    const gripTxt = isFH || isSlice ? '' : grip === 'unsure' ? 'grip unclear · ' : grip + ' · ';
+    sw.headline = `${gripTxt}${v ? v.word.toLowerCase().replace('into the shot', 'weight into the shot') : 'weight transfer not visible'}`;
+    if (grip === 'unsure') sw.note = 'Grip unclear on this swing (hands neither clearly together nor apart), so it was measured with your faster hand.';
+    sw.stats = isSlice ? [] : [['Hand speed at contact', `${r0(sw.handSpeed / 100 * 3.6)} km/h`, 'Goes up with rotation, leg drive and strength work. Compare between sessions filmed the same way.']];
     result.items.push(sw);
   });
   result.summary = summarize(result.items, mode.checks);
   const verdicts = {};
   for (const it of result.items) { const v = CHECKS.weightTransfer.verdict(it); if (v) verdicts[v.word] = (verdicts[v.word] || 0) + 1; }
   result.summary.weightVerdicts = verdicts;
+  if (!isFH && !isSlice) { const g = {}; for (const it of result.items) g[it.grip] = (g[it.grip] || 0) + 1; result.summary.grips = g; }
   return result;
 }
 
@@ -985,14 +1060,18 @@ function analyzeServe(ctx, mode) {
       { t: ctx.t[c], label: `Serve ${k + 1} contact`, item: k + 1, key: true }, { t: ctx.t[sv.landIdx], label: `Serve ${k + 1} landing`, item: k + 1 });
     if (sv.conf < 0.5) Object.assign(sv, { checks: [], score: null, unscoredReason: `Pose confidence was low during this serve (${Math.round(sv.conf * 100)}%), so it was not scored.` });
     else Object.assign(sv, runChecks(mode.checks, ctx, sv));
-    sv.headline = `Contact ${r0(sv.contactHeightCm)} cm high (${r0(sv.reachRatio * 100)}% of standing reach)`;
-    sv.metrics = [
-      ['Toss-arm elbow at toss peak', `${r0(sv.tossElbow)}°`], ['Racket-arm elbow at trophy', `${r0(sv.trophyElbow)}°`],
-      ['Knee angle at trophy', `${r0(sv.kneeTrophy)}°`], ['Hip rise trophy→contact', `${r0(sv.legDriveCm)} cm`],
-      ['Wrist height at contact', `${r0(sv.contactHeightCm)} cm (standing wrist reach ≈ ${r0(sv.reachCm)} cm)`],
-      ['Landing', sv.landFoot ? (sv.landFoot === 'both' ? 'both feet together' : `${sv.landFoot === 'L' ? 'left' : 'right'} foot first`) : 'no jump detected'],
-      ['Not measurable', 'Pronation, racket drop depth, toss placement vs. the ball, ball speed and spin (no racket or ball tracking).']
-    ];
+    const fa = ctx.frames[Math.max(0, c - 1)], fb = ctx.frames[Math.min(ctx.n - 1, c + 1)];
+    if (fa.ok && fb.ok) {
+      const v = sub(Wd(fb, D.WR), Wd(fa, D.WR)); const up = -v.y, hz = Math.hypot(v.x, v.z);
+      sv.brush = up > 1.5 * hz ? 'mostly upward' : up > 0.7 * hz ? 'up and forward' : 'mostly forward';
+    }
+    const type = st.serveType || 'flat';
+    sv.type = type;
+    sv.headline = `${type[0].toUpperCase() + type.slice(1)} serve · contact at ${r0(sv.reachRatio * 100)}% of your reach`;
+    sv.note = type === 'kick' ? `Self-check (the camera can't see this): brush up the back of the ball, from about 7 to 1 o'clock, so it rolls off the strings. Your hand moved ${sv.brush || '—'} at contact; kick serves usually go mostly upward.`
+      : type === 'slice' ? `Self-check (the camera can't see this): the racket face should brush around the side of the ball (3 o'clock for right-handers, 9 for left-handers). Your hand moved ${sv.brush || '—'} at contact.`
+      : 'Flat serve: hit up and through the ball at the highest point you can reach comfortably.';
+    sv.stats = [['Contact height', `${r0(sv.reachRatio * 100)}% of your standing reach`, 'Goes up with a fuller reach and stronger leg drive.'], ['Leg drive', `${r0(sv.legDriveCm)} cm hip rise`, 'Trainable with jumps and leg strength.']];
     result.items.push(sv);
   });
   result.summary = summarize(result.items, mode.checks);
@@ -1067,13 +1146,7 @@ function analyzeFootwork(ctx, mode) {
     result.events.push({ t: ctx.t[c], label: `Shot ${k + 1} contact`, item: k + 1, key: true });
     Object.assign(sh, runChecks(mode.checks, ctx, sh));
     sh.headline = `${sh.split ? 'Split step ✓' : 'No split step'} · ${sh.setState} at contact`;
-    sh.metrics = [
-      ['Split step', sh.split ? `landed ${f2(sh.splitToContact)} s before contact` : 'none found in the 2.5 s before'],
-      ['First move after split', isNum(sh.reaction) ? `${f2(sh.reaction)} s, to the ${sh.firstStepDir}` : '—'],
-      ['Adjustment steps (last second)', String(sh.adjSteps)],
-      ['Sideways speed at contact', `${r0(sh.speedAtContact)} cm/s (${sh.setState})`],
-      ['Distance from your center at contact', `${r0(d0)} cm → ${r0(d1)} cm after ${f1(sh.recoveryWindow)} s`]
-    ];
+    sh.stats = isNum(sh.reaction) ? [['Reaction after split step', `${f2(sh.reaction)} s`, 'Gets faster with reaction drills.']] : [];
     result.items.push(sh);
   });
   result.summary = summarize(result.items, mode.checks);
@@ -1089,7 +1162,7 @@ function analyzeFootwork(ctx, mode) {
 const CHECKS = {};
 CHECKS.weightTransfer = {
   id: 'weight', label: 'Weight transfer', weight: 25,
-  rule: 'Hip midpoint (centre-of-mass proxy) tracked from loading to contact. Side view: forward shift ≥ 8 cm = INTO the shot (pass); 3–8 cm = stayed back (warn); < 3 cm = stayed back (fail); moving backward ≥ 4 cm or still moving back at contact = FELL AWAY (fail). Behind/45° views: hips measured along the back-foot→front-foot line instead (≥ 15% of stance width forward = into). Open stance softens a "stayed back" to a warning.',
+  rule: 'We follow your hips (a stand-in for your centre of mass) from the end of the backswing to contact. Side view: hips move forward 8 cm or more = into the shot (pass); 3–8 cm = stayed back (warning); under 3 cm = stayed back (miss); hips move backward 4 cm or more, or are still moving backward at contact = fell away (miss). Behind or 45° views: measured along the line from your back foot to your front foot instead. In an open stance a "stayed back" is only a warning, because more of the transfer is rotation.',
   verdict(sw) {
     const open = sw.stance === 'open' || sw.stance === 'semi-open';
     if (sw.cam === 'side' && isNum(sw.comFwdCm)) {
@@ -1100,199 +1173,212 @@ CHECKS.weightTransfer = {
     }
     if (isNum(sw.uL) && isNum(sw.uC) && sw.feetSepPx >= 0.3 * sw.tp) {
       const du = sw.uC - sw.uL;
-      if (du <= -0.1) return { word: 'FELL AWAY', st: 'fail', amt: `hips moved ${r0(-du * 100)}% of your stance toward the back foot` };
-      if (du >= 0.15 || (sw.uC >= 0.6 && du >= 0.05)) return { word: 'INTO the shot', st: 'pass', amt: `hips moved ${r0(du * 100)}% of your stance toward the front foot` };
-      return { word: 'STAYED BACK', st: du >= 0.05 || open ? 'warn' : 'fail', amt: `hips moved only ${r0(du * 100)}% of your stance forward` };
+      if (du <= -0.1) return { word: 'FELL AWAY', st: 'fail', amt: `hips moved toward the back foot` };
+      if (du >= 0.15 || (sw.uC >= 0.6 && du >= 0.05)) return { word: 'INTO the shot', st: 'pass', amt: `hips moved toward the front foot` };
+      return { word: 'STAYED BACK', st: du >= 0.05 || open ? 'warn' : 'fail', amt: `hips barely moved toward the front foot` };
     }
     return null;
   },
   measure(ctx, sw) {
     const v = this.verdict(sw);
-    const where = u => !isNum(u) ? null : u < 0.35 ? 'over your back foot' : u <= 0.65 ? 'between your feet' : 'over your front foot';
-    if (!v) return NA(sw.cam === 'side' ? 'Hip position was not tracked well enough.' : 'From this angle your feet overlap, so weight shift along your stance can\'t be measured. Film from the side (net post) for the best weight-transfer read.');
-    const feet = where(sw.uL) && where(sw.uC) ? ` At loading your hips were ${where(sw.uL)}; at contact ${where(sw.uC)}.` : '';
+    if (!v) return NA(sw.cam === 'side' ? 'Hips not tracked well enough.' : 'Your feet overlap from this angle. Film from the side for weight transfer.');
     const open = sw.stance === 'open' || sw.stance === 'semi-open';
-    return { status: v.st, value: `${v.word} (${v.amt})`, detail: `${v.word}: ${v.amt}.${feet}${open ? ' In an open stance a lot of the transfer is rotational, so a smaller forward shift is normal.' : ''}`,
-      fix: v.word === 'FELL AWAY' ? 'Stop falling back: your hips moved away from the target through contact. Set up earlier so you can push off the back leg and finish with your chest over your front knee.'
-        : 'Move your weight into the ball: push off your back leg so your hips travel forward through contact and finish over your front foot.',
-      drill: open ? 'Load-and-explode: shadow swings from an open stance, sit into the outside leg, then drive up and around so you finish balanced on the other leg. 3 × 10.'
-        : 'Step-in drop-feeds: drop the ball, step toward the net as you swing, and freeze at the finish with your back toe dragging and chest over your front knee. 3 × 10.' };
+    return { status: v.st, value: `${v.word} (${v.amt})`,
+      fix: v.word === 'FELL AWAY' ? 'Lean into the ball, not away from it. Get to the ball a step earlier so you can push off your back foot and finish with your chest over your front knee.'
+        : open ? 'Load your outside leg, then push off it so your hips turn and move toward the ball.' : 'Step into the ball. Push off your back foot and finish with your weight on your front foot.',
+      drill: open ? 'Shadow swings from an open stance: sit into your outside leg, push off it, and finish balanced on the other leg. 3 sets of 10.'
+        : 'Step-in drop-feeds: drop a ball, step toward the net as you swing, and freeze at the finish with your back toe just touching the ground. 3 sets of 10.',
+      link: LINKS.weight };
   }
 };
 CHECKS.kineticChain = {
-  id: 'chain', label: 'Kinetic chain', weight: 25,
-  rule: 'Peak rotation speed of hips, then shoulders, then hand speed should happen in that order (1-frame tolerance). Arm-only = shoulders turn < 25° from loading to contact, or hips < 10° and shoulders < 40° (fail). Right order and enough turn = pass; out of order = warn. Hip-shoulder separation (coil) at loading < 10° turns a pass into a warn. Rotation comes from the model\'s 3D estimate, so treat ms gaps as approximate.',
+  id: 'chain', label: 'Kinetic chain (hips → shoulders → arm)', weight: 25,
+  rule: 'Power should flow from the ground up, like cracking a whip: your hips start turning first, then your shoulders, and your arm swings last. We check two things. 1) You really turned: shoulders rotate at least 25° from the end of the backswing to contact (less, or hips under 10° with shoulders under 40°, = arm-only swing, miss). 2) The order: hips reach top speed before shoulders, and shoulders before the arm, with one video frame of leeway (wrong order = warning). If the order is right but hips and shoulders turned together with under 10° of twist between them at the end of the backswing, that is a warning (no coil). Rotation uses the model\'s rough 3D guess, so treat it as approximate.',
   measure(ctx, sw) {
-    if (!isNum(sw.shoulderTurn) || sw.tH < 0 || sw.tS < 0) return NA('Hip/shoulder rotation could not be tracked.');
+    if (!isNum(sw.shoulderTurn) || sw.tH < 0 || sw.tS < 0) return NA('Hip and shoulder rotation could not be tracked.');
     const t = ctx.t, dt = ctx.dt;
-    const g1 = (t[sw.tS] - t[sw.tH]) * 1000, g2 = (t[sw.tA] - t[sw.tS]) * 1000;
     const armOnly = sw.shoulderTurn < 25 || (sw.hipTurn < 10 && sw.shoulderTurn < 40);
     const inOrder = t[sw.tH] <= t[sw.tS] + dt * 1.01 && t[sw.tS] <= t[sw.tA] + dt * 1.01;
     let st = armOnly ? 'fail' : inOrder ? 'pass' : 'warn';
     if (st === 'pass' && isNum(sw.coil) && sw.coil < 10) st = 'warn';
-    const order = [['hips', t[sw.tH]], ['shoulders', t[sw.tS]], ['arm', t[sw.tA]]].sort((a, b) => a[1] - b[1]).map(x => x[0]).join(' → ');
-    const value = armOnly ? `ARM-ONLY swing (shoulders turned ${r0(sw.shoulderTurn)}°, hips ${r0(sw.hipTurn)}°)` : `${order}; hips→shoulders ${sgn(g1)} ms, shoulders→arm ${sgn(g2)} ms`;
     let fix;
-    if (armOnly) fix = `Turn, don't just arm it: your shoulders rotated only ${r0(sw.shoulderTurn)}° from loading to contact. Turn your shoulders fully on the backswing and let your hips start the swing; aim for 45°+ of shoulder rotation into contact.`;
-    else if (!inOrder) fix = `Start the swing with your hips: the sequence was ${order}. Let your hips turn first, then the shoulders, then the arm.`;
-    else fix = `Build more coil: only ${r0(sw.coil)}° of hip-shoulder separation at loading. Turn your shoulders further than your hips on the backswing.`;
-    return { status: st, value, detail: `Peak hip rotation ${r0(sw.peakWH)}°/s, peak shoulder rotation ${r0(sw.peakWS)}°/s. Coil at loading ${r0(sw.coil)}°. Frame interval ${r0(dt * 1000)} ms.`,
-      fix, drill: 'Hips-first shadow swings: hold the racket in both hands across your chest, coil your shoulders, then start each swing by turning your belt buckle to the net before the arm moves. 3 × 10 slow, then 1 × 10 at speed.' };
+    if (armOnly) fix = 'Turn your body, not just your arm. Turn your shoulders away on the backswing, then let your hips and chest turn to the net to swing the racket through.';
+    else if (!inOrder) fix = 'Start the swing with your hips. Turn your belt buckle toward the net first, and let your shoulders and arm follow.';
+    else fix = 'Coil more on the backswing. Turn your shoulders a bit further than your hips, so you unwind like a spring.';
+    return { status: st, value: armOnly ? 'arm-only swing' : inOrder ? 'right order' : 'out of order', fix,
+      drill: 'Hips-first shadow swings: hold the racket across your chest with both hands, turn your shoulders away, then start each swing by turning your belt buckle to the net. 3 slow sets of 10, then 1 set at full speed.',
+      link: LINKS.chain };
   }
 };
 CHECKS.contactPoint = {
-  id: 'contact', label: 'Contact point', weight: 15,
-  rule: 'Hitting hand at contact (peak hand speed) vs. the front hip, along the hitting direction: ≥ 10 cm in front = pass; −10 to 10 cm (beside) = warn; > 10 cm behind = fail. Measures your hand, not the ball.',
+  id: 'contact', label: 'Contact point & swing path', weight: 15,
+  rule: 'Two parts. 1) Where: your hand at contact (peak hand speed) compared with your front hip along the hitting direction. 10 cm or more in front = good; within 10 cm (beside you) = warning; more than 10 cm behind = miss. 2) Path: for topspin your hand should come up from below into contact (it was at least 8 cm lower in the 0.35 s before contact), so the racket travels from under the ball; for slice it should come down from above (at least 8 cm higher before contact). A wrong path drops the grade one step. We track your hand, not the racket or ball, so this is a proxy for "racket below the ball".',
   measure(ctx, sw) {
     const c = sw.contactCm; if (!isNum(c)) return NA('Hand or hip not tracked at contact.');
+    let st = c >= 10 ? 'pass' : c >= -10 ? 'warn' : 'fail';
+    const pathOk = sw.isSlice ? sw.pathDropCm >= 8 : sw.pathRiseCm >= 8;
+    const pathKnown = sw.isSlice ? isNum(sw.pathDropCm) : isNum(sw.pathRiseCm);
+    if (pathKnown && !pathOk) st = st === 'pass' ? 'warn' : 'fail';
     const where = c >= 10 ? 'in front' : c >= -10 ? 'beside you' : 'behind';
-    return { status: c >= 10 ? 'pass' : c >= -10 ? 'warn' : 'fail', value: `${where} (${sgn(c)} cm vs front hip)`,
-      fix: `Meet the ball further in front: your hand was ${where} at contact (${sgn(c)} cm vs your front hip). Aim for 20–40 cm in front.`,
-      drill: 'Contact-point freeze: drop-feed, swing, and freeze at contact; check the racket is out in front of your front hip before you finish. 3 × 10.' };
+    let fix;
+    if (c < 10) fix = 'Hit the ball further in front of you, about an arm\'s length ahead of your front hip. Start your swing a little earlier.';
+    else fix = sw.isSlice ? 'Start the racket above the ball and swing high to low through it, like cutting under the ball.' : 'Drop the racket below the ball before you swing, then swing up through it (low to high).';
+    return { status: st, value: `${where}, ${pathOk ? (sw.isSlice ? 'high to low' : 'low to high') : 'flat path'}`, fix,
+      drill: sw.isSlice ? 'Slice ladder: start each swing with the racket at shoulder height and finish out in front at waist height. 20 feeds.'
+        : 'Low-to-high brushing: drop-feed and swing from below knee height to above your shoulder. Freeze at contact once to check the racket is in front of your front hip. 3 sets of 10.' };
+  }
+};
+CHECKS.extension = {
+  id: 'extend', label: 'Full extension', weight: 25,
+  rule: 'Slice only. At contact your hitting arm should be nearly straight (elbow 155° or more = good; 140–155° = warning; under 140° = miss), and your hand should keep travelling toward the target for at least 25 cm in the 0.3 s after contact. Stopping short drops the grade one step.',
+  measure(ctx, sw) {
+    if (!isNum(sw.elbowContact)) return NA('Hitting arm not tracked at contact.');
+    let st = gradeHigh(sw.elbowContact, 155, 140);
+    const through = sw.extendCm >= 25;
+    if (isNum(sw.extendCm) && !through) st = st === 'pass' ? 'warn' : 'fail';
+    return { status: st, value: `${sw.elbowContact >= 155 ? 'arm straight' : 'arm bent'}, ${through ? 'long follow-through' : 'short follow-through'}`,
+      fix: sw.elbowContact < 155 ? 'Straighten your arm through the ball. Let the racket and arm reach out toward the target together.' : 'Keep going after contact. Push the racket out toward your target before it rises, as if the ball stays on the strings longer.',
+      drill: 'Three-ball extension: imagine three balls in a row and hit through all three before letting the racket rise. 20 feeds.', link: LINKS.slice };
   }
 };
 CHECKS.kneeBend = {
   id: 'knees', label: 'Knee bend at loading', weight: 10,
-  rule: 'Back-leg knee angle at loading (180° = straight): ≤ 150° = pass; 150–162° = warn; > 162° = fail.',
+  rule: 'Back-leg knee angle at the end of the backswing (180° = straight leg): 150° or less = good (about a quarter squat); 150–162° = warning; over 162° = miss (nearly straight).',
   measure(ctx, sw) {
     const k = sw.kneeLoad; if (!isNum(k)) return NA('Back leg not tracked at loading.');
-    return { status: gradeLow(k, 150, 162), value: `${r0(k)}° back knee`,
-      fix: `Sit lower before you swing: your back knee was at ${r0(k)}°. Aim for 135–150° (about a quarter squat) and drive up through contact.`,
-      drill: 'Sit-and-lift shadow swings: start in a quarter squat, push up through the swing. 3 × 10.' };
+    return { status: gradeLow(k, 150, 162), value: k <= 150 ? 'good bend' : 'too straight',
+      fix: 'Sit lower as you take the racket back, about a quarter squat, then push up through the ball.',
+      drill: 'Sit-and-lift shadow swings: start each one from a quarter squat and stand up through the swing. 3 sets of 10.' };
   }
 };
 CHECKS.followThrough = {
-  id: 'finish', label: 'Follow-through finish', weight: 10,
-  rule: 'Within 0.8 s after contact the hand should finish above shoulder height AND across to the finish side (forehand: non-hitting shoulder; backhand: hitting shoulder). Both = pass, one = warn, neither = fail.',
+  id: 'finish', label: 'Follow-through', weight: 10,
+  rule: 'Within 0.8 s after contact your hand should finish above shoulder height AND across to the finish side (forehand: over your other shoulder; backhand: toward your hitting shoulder). Both = good, one = warning, neither = miss.',
   measure(ctx, sw) {
     if (!isNum(sw.finishHighCm) && sw.finishAcross == null) return NA('Hand not tracked after contact.');
     const high = sw.finishHighCm > 0, across = !!sw.finishAcross;
     const n = (high ? 1 : 0) + (across ? 1 : 0);
-    return { status: n === 2 ? 'pass' : n === 1 ? 'warn' : 'fail', value: `${high ? 'high' : 'low'} (${sgn(sw.finishHighCm)} cm vs shoulders), ${across ? 'across the body' : 'not across'}`,
-      fix: sw.isFH ? 'Finish the swing: let the racket wrap over your opposite shoulder instead of stopping short.' : 'Finish the swing: let the racket rise and finish high toward your hitting-side shoulder.',
-      drill: sw.isFH ? 'Catch-the-racket: after every shadow swing, catch the throat of the racket with your free hand over your opposite shoulder. 2 × 15.' : 'Hold-the-finish: after every shadow swing, hold the high finish for 2 seconds. 2 × 15.' };
+    return { status: n === 2 ? 'pass' : n === 1 ? 'warn' : 'fail', value: `${high ? 'high' : 'low'}, ${across ? 'across' : 'not across'}`,
+      fix: sw.isFH ? 'Finish the swing over your other shoulder instead of stopping short.' : 'Finish high, with the racket up near your hitting-side shoulder.',
+      drill: sw.isFH ? 'Catch the racket: after each shadow swing, catch the racket\'s throat with your free hand over your other shoulder. 2 sets of 15.' : 'Hold the finish: after each shadow swing, hold the high finish for 2 seconds. 2 sets of 15.' };
   }
 };
 CHECKS.headStill = {
-  id: 'head', label: 'Head stability', weight: 10,
-  rule: 'Nose movement from 0.1 s before to 0.1 s after contact: ≤ 8 cm = pass; 8–15 cm = warn; > 15 cm = fail.',
+  id: 'head', label: 'Head still at contact', weight: 10,
+  rule: 'How far your nose moves from 0.1 s before to 0.1 s after contact: 8 cm or less = good; 8–15 cm = warning; over 15 cm = miss.',
   measure(ctx, sw) {
     const h = sw.headMoveCm; if (!isNum(h)) return NA('Head not tracked around contact.');
-    return { status: gradeLow(h, 8, 15), value: `${r0(h)} cm around contact`,
-      fix: `Keep your head still through contact: it moved ${r0(h)} cm. Keep your eyes on the contact spot for a beat after the ball leaves.`,
-      drill: 'Watch-the-spot: on 20 feeds, keep your eyes on the contact spot until the ball has landed on the other side.' };
+    return { status: gradeLow(h, 8, 15), value: h <= 8 ? 'steady' : 'moving',
+      fix: 'Keep your head still and your eyes on the contact spot until the ball has left the strings.',
+      drill: 'Watch the spot: on 20 feeds, keep looking at the contact point until the ball lands on the other side.' };
   }
 };
 CHECKS.balance = {
   id: 'balance', label: 'Balance at finish', weight: 5,
-  rule: 'Torso lean from vertical 0.6 s after contact: ≤ 20° = pass; 20–30° = warn; > 30° = fail.',
+  rule: 'How far your upper body leans from upright 0.6 s after contact: 20° or less = good; 20–30° = warning; over 30° = miss.',
   measure(ctx, sw) {
     const l = sw.finishLean; if (!isNum(l)) return NA('Torso not tracked after contact.');
-    return { status: gradeLow(l, 20, 30), value: `${r0(l)}° lean at finish`,
-      fix: `Stay tall through the finish: you were leaning ${r0(l)}° after the shot.`, drill: 'Hold your finish for 2 seconds after every shot.' };
+    return { status: gradeLow(l, 20, 30), value: l <= 20 ? 'balanced' : 'leaning',
+      fix: 'Stay tall through the finish and hold your balance before you move.', drill: 'Hold your finish for 2 seconds after every shot.' };
   }
 };
 CHECKS.stance = {
   id: 'stance', label: 'Stance', weight: 0,
-  rule: 'Information only (no points): feet line vs. hitting direction at loading from the 3D estimate. ≥ 55° = open, 20–55° = semi-open, ±20° = neutral, < −20° = closed.',
-  measure(ctx, sw) { return { status: 'info', value: sw.stance + (isNum(sw.stanceAng) ? ` (${r0(sw.stanceAng)}°)` : ''), detail: 'All stances can be correct; this is reported, not scored.' }; }
+  rule: 'Information only (no points): open, semi-open, neutral or closed, from the model\'s depth guess at the end of the backswing.',
+  measure(ctx, sw) { return { status: 'info', value: sw.stance }; }
 };
 
 /* serve checks */
-CHECKS.tossArm = { id: 'toss', label: 'Toss-arm extension', weight: 15,
-  rule: 'Toss-arm elbow at the toss arm\'s highest point: ≥ 160° and hand above head = pass; ≥ 145° = warn; else fail.',
+CHECKS.tossArm = { id: 'toss', label: 'Tossing arm ({Toss})', weight: 15,
+  rule: 'Your {TOSS_ARM} should reach straight up: at the top of the toss, the elbow nearly straight (160° or more, where 180° is fully straight) and the hand above your head = Pass. Elbow 145–160° = Warning. More bent, or the hand below your head = Miss.',
   measure(ctx, sv) {
-    if (!isNum(sv.tossElbow)) return NA('Toss arm not tracked.');
+    if (!isNum(sv.tossElbow)) return NA('Tossing arm not tracked.');
     const st = sv.tossAboveHead === false ? 'fail' : gradeHigh(sv.tossElbow, 160, 145);
-    return { status: st, value: `${r0(sv.tossElbow)}° elbow${sv.tossAboveHead === false ? ', hand below head' : ''}`,
-      fix: `Reach up with the toss arm: it was bent to ${r0(sv.tossElbow)}°. Lift it straight up to full extension and hold it there as you release.`,
-      drill: 'Toss-and-hold: 20 tosses with no swing, holding the straight toss arm up until the ball lands.' };
+    return { status: st, value: st === 'pass' ? 'straight and high' : 'bent or low',
+      fix: 'Lift your {TOSS_ARM} straight up and leave it up there for a moment after you let go of the ball.',
+      drill: 'Toss and hold: 20 tosses without swinging, keeping your {TOSS_ARM} straight up until the ball lands.' };
   } };
-CHECKS.trophy = { id: 'trophy', label: 'Trophy position', weight: 15,
-  rule: 'At the deepest knee bend before contact: racket-arm elbow 60–120°, racket elbow not dropped below shoulder level, and shoulder line tilted ≥ 8° (toss shoulder up). 3/3 = pass, 2/3 = warn, else fail.',
+CHECKS.trophy = { id: 'trophy', label: 'Trophy pose ({Hit} arm up, shoulders tilted)', weight: 15,
+  rule: 'Checked at the moment your knees are most bent, just before you swing up. Three things: 1) your {HIT_ARM} is bent like an L (60–120° at the elbow); 2) your {HIT_SIDE} elbow is up at about shoulder height, not dropped; 3) your shoulders are tilted so the {TOSS_SIDE} shoulder is at least 8° higher than the {HIT_SIDE} one. All 3 = Pass, 2 = Warning, fewer = Miss.',
   measure(ctx, sv) {
-    if (!isNum(sv.trophyElbow)) return NA('Arms not tracked at the trophy position.');
+    if (!isNum(sv.trophyElbow)) return NA('Arms not tracked at the trophy pose.');
     const a = sv.trophyElbow >= 60 && sv.trophyElbow <= 120, b = !!sv.elbowHigh, c = sv.shoulderTilt >= 8;
     const n = a + b + c;
-    const misses = [!a && `racket-arm elbow at ${r0(sv.trophyElbow)}° (aim 60–120°)`, !b && `racket elbow dropped ${r0(sv.elbowDropCm)} cm below shoulder`, !c && `shoulders only tilted ${r0(sv.shoulderTilt)}°`].filter(Boolean);
-    return { status: n === 3 ? 'pass' : n === 2 ? 'warn' : 'fail', value: `${n}/3 trophy cues`, detail: misses.length ? 'Missed: ' + misses.join('; ') + '.' : 'Elbow, height and shoulder tilt all in range.',
-      fix: `Fix your trophy position: ${misses.join('; ') || 'hold it a beat longer'}.`, drill: 'Trophy freeze: toss, stop in the trophy position for 1 second, check it in a mirror or on video, then catch the ball. 15 reps.' };
+    const cue = !b ? 'Keep your {HIT_SIDE} elbow up at shoulder height' : !c ? 'Tilt your shoulders so your {TOSS_SIDE} shoulder points up at the ball' : 'Bend your {HIT_ARM} like an L';
+    return { status: n === 3 ? 'pass' : n === 2 ? 'warn' : 'fail', value: `${n}/3`,
+      fix: `${cue} in the trophy pose, before you swing up.`, drill: 'Trophy freeze: toss, stop in the trophy pose for 1 second, then catch the ball. 15 times.' };
   } };
-CHECKS.serveKnees = { id: 'sknees', label: 'Knee bend', weight: 15,
-  rule: 'Smallest knee angle at the trophy position: ≤ 145° = pass; 145–160° = warn; > 160° = fail.',
+CHECKS.serveKnees = { id: 'sknees', label: 'Knee bend (both legs)', weight: 15,
+  rule: 'At the trophy pose we take whichever knee is more bent. 145° or less = Pass (180° is a straight leg, so this is a clear bend); 145–160° = Warning; over 160° = Miss (legs nearly straight).',
   measure(ctx, sv) {
     if (!isNum(sv.kneeTrophy)) return NA('Legs not tracked.');
-    return { status: gradeLow(sv.kneeTrophy, 145, 160), value: `${r0(sv.kneeTrophy)}° at trophy`,
-      fix: `Bend your knees more in the trophy: ${r0(sv.kneeTrophy)}° now, aim for 120–145°.`, drill: 'Load-and-hold: toss, sink into the knees and hold 1 second before swinging. 15 reps.' };
+    return { status: gradeLow(sv.kneeTrophy, 145, 160), value: sv.kneeTrophy <= 145 ? 'good bend' : 'too straight',
+      fix: 'Bend your knees more while the ball is going up, and stay low until you push up to hit.', drill: 'Load and hold: toss, sink into your knees, hold for 1 second, then swing. 15 serves.' };
   } };
-CHECKS.legDrive = { id: 'drive', label: 'Leg drive', weight: 20,
-  rule: 'Hip (centre-of-mass proxy) rise from trophy to contact: ≥ 12 cm = pass; 5–12 cm = warn; < 5 cm = fail. Approximate: depends on height calibration and a level, still camera.',
+CHECKS.legDrive = { id: 'drive', label: 'Leg drive (push up)', weight: 20,
+  rule: 'How much your hips rise from the trophy pose to the moment you hit: 12 cm or more = Pass; 5–12 cm = Warning; under 5 cm = Miss. Approximate (needs a still, level camera).',
   measure(ctx, sv) {
     if (!isNum(sv.legDriveCm)) return NA('Hips not tracked.');
-    return { status: gradeHigh(sv.legDriveCm, 12, 5), value: `${r0(sv.legDriveCm)} cm hip rise`,
-      fix: `Drive up with your legs: your hips rose ${r0(sv.legDriveCm)} cm from the trophy to contact. Push up and through the ball, aim for 12 cm+.`,
-      drill: 'Jump-to-contact: from the trophy position, jump up to touch a high target with the racket edge. 3 × 8.' };
+    return { status: gradeHigh(sv.legDriveCm, 12, 5), value: sv.legDriveCm >= 12 ? 'strong push' : 'weak push',
+      fix: 'Push up hard from your bent knees into the ball, so your legs lift you as you hit.', drill: 'Jump to the target: from the trophy pose, jump up and touch a high target with the racket edge. 3 sets of 8.' };
   } };
-CHECKS.contactHeight = { id: 'height', label: 'Contact height', weight: 20,
-  rule: 'Wrist height at contact vs. your standing wrist reach (≈ 1.19 × height): ≥ 100% with elbow ≥ 155° = pass; ≥ 94% = warn; else fail.',
+CHECKS.contactHeight = { id: 'height', label: 'Contact height ({Hit} hand)', weight: 20,
+  rule: 'How high your {HIT_SIDE} hand is when you hit, compared with how high it reaches when you stand flat-footed with that arm straight up (about 1.19 × your height). 100% or more with the arm straight = Pass; 94–100% = Warning; lower = Miss.',
   measure(ctx, sv) {
     if (!isNum(sv.reachRatio)) return NA('Contact height could not be measured.');
     let st = gradeHigh(sv.reachRatio, 1.0, 0.94);
     if (st === 'pass' && isNum(sv.contactElbow) && sv.contactElbow < 155) st = 'warn';
-    return { status: st, value: `${r0(sv.reachRatio * 100)}% of standing reach, elbow ${r0(sv.contactElbow)}°`,
-      fix: `Hit higher: your wrist was at ${r0(sv.contactHeightCm)} cm, about ${r0(sv.reachRatio * 100)}% of your standing reach. Reach up to full extension and let the legs lift you.`,
-      drill: 'Reach-and-hold: serve to a target and freeze at contact with your arm fully straight. 3 × 8.' };
+    return { status: st, value: `${r0(sv.reachRatio * 100)}% of reach`,
+      fix: 'Hit the ball at the top of your reach with your {HIT_ARM} straight, and let your legs lift you up to it.', drill: 'Reach and freeze: serve and freeze at contact with your {HIT_ARM} fully straight. 3 sets of 8.' };
   } };
-CHECKS.landing = { id: 'landing', label: 'Landing & balance', weight: 15,
-  rule: 'Land on the front (non-hitting-side) foot and keep torso lean ≤ 25° for 0.6 s after landing. Both = pass; one = warn; neither = fail. With no jump, only balance is judged.',
+CHECKS.landing = { id: 'landing', label: 'Landing ({Toss} foot first) & balance', weight: 15,
+  rule: 'You should land on your {FRONT_FOOT} first and stay upright (leaning 25° or less) for about half a second after landing. Both = Pass; one = Warning; neither = Miss. If you didn\'t jump, only balance is checked.',
   measure(ctx, sv) {
-    if (!isNum(sv.landLean)) return NA('Torso not tracked after contact.');
+    if (!isNum(sv.landLean)) return NA('Body not tracked after contact.');
     const bal = sv.landLean <= 25;
-    if (!sv.landFoot) return { status: bal ? 'pass' : 'warn', value: `no jump, ${r0(sv.landLean)}° lean`, fix: 'Stay balanced after contact: finish tall and step into the court.', drill: 'Serve and hold the landing for 2 seconds before moving.' };
-    const ok = sv.landedFront;
-    const n = (ok ? 1 : 0) + (bal ? 1 : 0);
-    return { status: n === 2 ? 'pass' : n === 1 ? 'warn' : 'fail', value: `landed ${sv.landFoot === 'both' ? 'on both feet' : 'on the ' + (ok ? 'front' : 'back') + ' foot'}, ${r0(sv.landLean)}° lean`,
-      fix: !ok ? 'Land on your front foot inside the court: drive up and forward so your front foot lands first.' : `Stay balanced on landing: you leaned ${r0(sv.landLean)}°.`,
-      drill: 'Serve-and-stick: land on the front foot and hold that one-leg balance for 2 seconds. 15 serves.' };
+    if (!sv.landFoot) return { status: bal ? 'pass' : 'warn', value: 'no jump', fix: 'Finish tall and step into the court after you hit.', drill: 'Serve and hold your landing for 2 seconds before moving.' };
+    const ok = sv.landedFront; const n = (ok ? 1 : 0) + (bal ? 1 : 0);
+    return { status: n === 2 ? 'pass' : n === 1 ? 'warn' : 'fail', value: ok ? 'front foot' : 'back foot',
+      fix: !ok ? 'Drive up and forward so you land on your {FRONT_FOOT} inside the court.' : 'Stay tall and balanced when you land.',
+      drill: 'Serve and stick: land on your {FRONT_FOOT} and hold that one-leg balance for 2 seconds. 15 serves.' };
   } };
 
 /* footwork checks */
 CHECKS.splitStep = { id: 'split', label: 'Split step', weight: 30,
-  rule: 'A both-feet hop (60–450 ms airborne) in the 2.5 s before your shot. Present with first move ≤ 0.35 s after landing = pass; present but slow first move = warn; absent = fail.',
+  rule: 'A small hop onto both feet (in the air 60–450 ms) in the 2.5 s before your shot. Present, and you start moving within 0.35 s of landing = good; present but slow to move = warning; no split step = miss.',
   measure(ctx, sh) {
-    if (!sh.split) return { status: 'fail', value: 'no split step', fix: 'Add a split step: a small hop landing on both feet just as your opponent hits.', drill: 'Split-step on the bounce: have a partner say "hit" as they strike; hop so you land on "hit". 3 × 20.' };
+    if (!sh.split) return { status: 'fail', value: 'none', fix: 'Do a small hop and land on both feet just as your opponent hits the ball.', drill: 'Partner says "hit" as they strike the ball; land your hop on "hit". 3 sets of 20.', link: LINKS.split };
     const st = isNum(sh.reaction) && sh.reaction <= 0.35 ? 'pass' : 'warn';
-    return { status: st, value: `split ${f2(sh.splitToContact)} s before contact, first move ${isNum(sh.reaction) ? f2(sh.reaction) + ' s' : 'not detected'}`,
-      fix: `Move off the split step sooner: your first step came ${f2(sh.reaction)} s after landing; aim for under 0.3 s.`, drill: 'Reaction splits: partner points left/right as you land; go immediately. 3 × 15.' };
+    return { status: st, value: st === 'pass' ? 'quick' : 'slow first move',
+      fix: 'Move as soon as you land the split step. Push off right away toward the ball.', drill: 'Partner points left or right as you land; go that way immediately. 3 sets of 15.', link: LINKS.split };
   } };
-CHECKS.firstStep = { id: 'first', label: 'First-step direction', weight: 15,
-  rule: 'First 0.3 s of movement after the split step should go toward where you end up hitting. Matches = pass; opposite = fail (false step). Little movement = not judged.',
+CHECKS.firstStep = { id: 'first', label: 'First step', weight: 15,
+  rule: 'Your first 0.3 s of movement after the split step should go toward where you end up hitting. Right way = good; wrong way = miss. Too little movement = not judged.',
   measure(ctx, sh) {
-    if (!sh.split || sh.firstStepOk == null) return NA('No split step or too little movement to judge.');
-    return { status: sh.firstStepOk ? 'pass' : 'fail', value: `first step ${sh.firstStepDir}, ${sh.firstStepOk ? 'toward the ball' : 'away from the ball'}`,
-      fix: 'Avoid the false step: your first move went the wrong way. Turn your hips toward the ball as you land the split and push off the outside foot.', drill: 'Cone reactions: partner calls a side as you land; first step must go that way. 3 × 15.' };
+    if (!sh.split || sh.firstStepOk == null) return NA('No split step, or too little movement to judge.');
+    return { status: sh.firstStepOk ? 'pass' : 'fail', value: sh.firstStepOk ? 'toward the ball' : 'wrong way',
+      fix: 'Turn your hips toward the ball as you land the split step, and push off your outside foot.', drill: 'Partner calls a side as you land; your first step must go that way. 3 sets of 15.' };
   } };
-CHECKS.adjSteps = { id: 'adjust', label: 'Adjustment steps', weight: 15,
-  rule: 'Small foot touchdowns in the last second before contact: ≥ 2 = pass; 1 = warn; 0 = fail.',
+CHECKS.adjSteps = { id: 'adjust', label: 'Small adjustment steps', weight: 15,
+  rule: 'Small steps in the last second before contact: 2 or more = good; 1 = warning; none = miss.',
   measure(ctx, sh) {
-    return { status: sh.adjSteps >= 2 ? 'pass' : sh.adjSteps === 1 ? 'warn' : 'fail', value: `${sh.adjSteps} small steps`,
-      fix: 'Take small adjustment steps before you hit, so you arrive set instead of reaching.', drill: 'Ladder or "tiny steps" drill: 4 small steps before every drop-feed. 3 × 10.' };
+    return { status: sh.adjSteps >= 2 ? 'pass' : sh.adjSteps === 1 ? 'warn' : 'fail', value: `${sh.adjSteps}`,
+      fix: 'Take a few small steps just before you hit, so you arrive balanced instead of reaching.', drill: 'Before every drop-feed, take 4 tiny steps, then swing. 3 sets of 10.' };
   } };
-CHECKS.setAtContact = { id: 'set', label: 'Set vs on the run', weight: 20,
-  rule: 'Sideways hip speed at contact: < 60 cm/s = set (pass); 60–150 = moving (warn); > 150 = on the run (fail). Some running shots are unavoidable; this measures how often you arrive set.',
+CHECKS.setAtContact = { id: 'set', label: 'Set at contact', weight: 20,
+  rule: 'Sideways hip speed at contact: under 60 cm/s = set (good); 60–150 = still moving (warning); over 150 = on the run (miss). Some running shots can\'t be avoided; this shows how often you arrive set.',
   measure(ctx, sh) {
     if (!isNum(sh.speedAtContact)) return NA();
-    return { status: sh.setState === 'set' ? 'pass' : sh.setState === 'moving' ? 'warn' : 'fail', value: `${sh.setState} (${r0(sh.speedAtContact)} cm/s)`,
-      fix: 'Get there earlier and set: you were still moving at contact. Take bigger first steps, then small ones to stop.', drill: 'Run-and-set: sprint to a cone, stop with two small steps, shadow swing. 3 × 8.' };
+    return { status: sh.setState === 'set' ? 'pass' : sh.setState === 'moving' ? 'warn' : 'fail', value: sh.setState,
+      fix: 'Get there a bit earlier and stop before you hit: big steps to run, small steps to stop.', drill: 'Run to a cone, stop with two small steps, then shadow swing. 3 sets of 8.' };
   } };
 CHECKS.recovery = { id: 'recover', label: 'Recovery', weight: 20,
-  rule: 'Within 1.5 s after contact you should move back toward your average position (proxy for the centre). Within 40 cm or closing ≥ 40% of the gap = pass; closing 15–40% = warn; else fail.',
+  rule: 'Within 1.5 s after contact you should head back toward the middle (your average position in the clip). Already within 40 cm, or closing 40% of the gap = good; 15–40% = warning; less = miss.',
   measure(ctx, sh) {
     if (!isNum(sh.offCenterCm) || !isNum(sh.afterCm)) return NA();
     const closed = sh.offCenterCm <= 40 ? 1 : 1 - sh.afterCm / sh.offCenterCm;
-    return { status: sh.offCenterCm <= 40 || closed >= 0.4 ? 'pass' : closed >= 0.15 ? 'warn' : 'fail',
-      value: `${r0(sh.offCenterCm)} → ${r0(sh.afterCm)} cm from centre`,
-      fix: 'Recover after the shot: start moving back toward the middle as you finish the swing.', drill: 'Hit-and-recover: after each feed, shuffle back to touch the centre mark before the next ball. 3 × 10.' };
+    return { status: sh.offCenterCm <= 40 || closed >= 0.4 ? 'pass' : closed >= 0.15 ? 'warn' : 'fail', value: closed >= 0.4 ? 'recovered' : 'stayed wide',
+      fix: 'Head back toward the middle as you finish the swing, before you watch where the ball goes.', drill: 'After each feed, shuffle back and touch the centre mark before the next ball. 3 sets of 10.' };
   } };
 
 FC.CHECKS = CHECKS;
@@ -1433,23 +1519,23 @@ const MODES = [
         } }
     ]
   },
-  { id: 'forehand', group: 'tennis', name: 'Forehand', icon: '🎾', analyzer: 'groundstroke', stroke: 'forehand', twoHanded: false,
-    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 },
-    film: { angle: 'Best: side view from the net post line (perpendicular to your hitting direction). Also OK: behind the baseline or 45°.', distance: '6–10 m; whole body and racket path in frame for every swing.', fps: '60 fps or more (slow-mo 120/240 fps is even better).',
+  { id: 'forehand', group: 'tennis', name: 'Forehand', icon: '🎾', analyzer: 'groundstroke', stroke: 'forehand',
+    options: ['hand'], fps: { choices: [30, 60], def: 60 },
+    film: { angle: 'Best: side view from the net post line, looking across your hitting direction. Behind the baseline or 45° also work; the app detects which.', distance: '6–10 m; whole body and racket path in frame for every swing.', fps: '60 fps or more (slow-mo 120/240 fps is even better).',
       tips: ['Tripod or phone propped on a bag at waist height; don\'t pan.', 'One player in frame.', 'Clips with 3–10 swings work best.'] },
     checks: [CHECKS.weightTransfer, CHECKS.kineticChain, CHECKS.contactPoint, CHECKS.kneeBend, CHECKS.followThrough, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
-  { id: 'backhand1', group: 'tennis', name: 'Backhand (one-handed)', icon: '🎾', analyzer: 'groundstroke', stroke: 'backhand', twoHanded: false,
-    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 },
+  { id: 'backhand', group: 'tennis', name: 'Backhand', icon: '🎾', analyzer: 'groundstroke', stroke: 'backhand',
+    options: ['hand'], fps: { choices: [30, 60], def: 60 }, sub: 'One- or two-handed, detected per swing',
     film: null, checks: [CHECKS.weightTransfer, CHECKS.kineticChain, CHECKS.contactPoint, CHECKS.kneeBend, CHECKS.followThrough, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
-  { id: 'backhand2', group: 'tennis', name: 'Backhand (two-handed)', icon: '🎾', analyzer: 'groundstroke', stroke: 'backhand', twoHanded: true,
-    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 },
-    film: null, checks: [CHECKS.weightTransfer, CHECKS.kineticChain, CHECKS.contactPoint, CHECKS.kneeBend, CHECKS.followThrough, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
-  { id: 'serve', group: 'tennis', name: 'Serve', icon: '🚀', analyzer: 'serve', options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 },
+  { id: 'slice', group: 'tennis', name: 'Backhand slice', icon: '🔪', analyzer: 'groundstroke', stroke: 'slice',
+    options: ['hand'], fps: { choices: [30, 60], def: 60 }, sub: 'Extension, high-to-low path',
+    film: null, checks: [CHECKS.weightTransfer, CHECKS.contactPoint, CHECKS.extension, CHECKS.kneeBend, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
+  { id: 'serve', group: 'tennis', name: 'Serve', icon: '🚀', analyzer: 'serve', options: ['hand', 'serveType'], fps: { choices: [30, 60], def: 60 },
     film: { angle: 'Side view (from the side fence, level with the baseline) is best for leg drive and contact height. Behind is OK for the toss arm and trophy.', distance: '6–10 m; keep space above your reach in frame for the contact point.', fps: '60 fps or more.',
       tips: ['Camera must be level and still: contact height uses the floor line.', 'Include the landing (1 s after contact).'] },
-    unmeasurable: 'Pronation, racket drop depth, toss placement relative to the ball, ball speed and spin need racket/ball tracking, which body pose can\'t provide.',
+    unmeasurable: 'Racket angle (sideways tilt for slice, brushing up for kick), pronation, toss placement relative to the ball, ball speed and spin need racket and ball tracking, which body pose can\'t provide.',
     checks: [CHECKS.tossArm, CHECKS.trophy, CHECKS.serveKnees, CHECKS.legDrive, CHECKS.contactHeight, CHECKS.landing] },
-  { id: 'footwork', group: 'tennis', name: 'Rally / footwork', icon: '👟', analyzer: 'footwork', options: ['hand', 'camera'], fps: { choices: [30, 60], def: 30 },
+  { id: 'footwork', group: 'tennis', name: 'Rally / footwork', icon: '👟', analyzer: 'footwork', options: ['hand'], fps: { choices: [30, 60], def: 30 },
     film: { angle: 'Behind the baseline, centred, high if possible (e.g. on the fence at 2 m). Side-to-side movement is measured; forward/back is foreshortened.', distance: 'Far enough to keep your movement zone (whole baseline width) in frame.', fps: '30–60 fps.',
       tips: ['Film a live rally or a fed drill of 30–60 s.', 'Only you should be in the frame if possible.'] },
     checks: [CHECKS.splitStep, CHECKS.firstStep, CHECKS.adjSteps, CHECKS.setAtContact, CHECKS.recovery] }
@@ -1457,7 +1543,8 @@ const MODES = [
 // backhands share the forehand filming guide
 for (const m of MODES) if (m.film === null) m.film = MODES.find(x => x.id === 'forehand').film;
 FC.MODES = MODES;
-FC.modeById = id => MODES.find(m => m.id === id);
+const LEGACY = { backhand1: 'backhand', backhand2: 'backhand' };
+FC.modeById = id => MODES.find(m => m.id === (LEGACY[id] || id));
 FC.ANALYZERS = { reps: analyzeReps, groundstroke: analyzeGroundstroke, serve: analyzeServe, footwork: analyzeFootwork };
 
 FC.analyze = function (data, settings, modeId) {
@@ -1465,11 +1552,11 @@ FC.analyze = function (data, settings, modeId) {
   if (!mode) throw new Error('Unknown mode ' + modeId);
   const ctx = makeContext(data, settings, mode);
   const res = FC.ANALYZERS[mode.analyzer](ctx, mode);
-  res.mode = mode.id; res.fps = ctx.fps; res.side = res.side || ctx.side;
+  res.mode = mode.id; res.fps = ctx.fps; res.side = res.side || ctx.side; res.heightCm = ctx.heightCm;
   res.events.sort((a, b) => a.t - b.t);
   return res;
 };
-FC.VERSION = '1.0.0';
+FC.VERSION = '1.1.0';
 
 if (typeof module !== 'undefined' && module.exports) module.exports = FC; else root.FC = FC;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1499,24 +1586,26 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 let toastT;
 function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 
-const settings = Object.assign({ unit: 'ftin', heightCm: null, hand: 'R', camera: 'side', arm: 'auto', model: 'full', fps: {} }, load(LS_SET, {}));
+const settings = Object.assign({ unit: 'ftin', heightCm: null, hand: 'R', arm: 'auto', model: 'full', serveType: 'flat', fps: {} }, load(LS_SET, {}));
+settings.camera = 'auto'; // detected from the video now
 const saveSettings = () => save(LS_SET, settings);
 let mode = null, clip = null, result = null, data = null, cancelled = false;
 
 /* ---------------- navigation ---------------- */
-const SCREENS = ['home', 'setup', 'record', 'trim', 'proc', 'results', 'history', 'about'];
+const SCREENS = ['home', 'setup', 'record', 'trim', 'proc', 'results', 'history', 'archive', 'session', 'about'];
 function go(name) {
   if ((name === 'setup' || name === 'trim' || name === 'results') && !mode) name = 'home';
   if (name === 'results' && !result) name = 'setup';
   if (name !== 'record') stopCamera();
   if (name !== 'results') { const p = $('#player'); if (p && !p.paused) p.pause(); stopStepper(); }
   for (const s of SCREENS) $('#s-' + s).classList.toggle('active', s === name);
-  const tab = ['history', 'about'].includes(name) ? name : 'home';
+  const tab = name === 'history' ? 'history' : (name === 'archive' || name === 'session') ? 'archive' : name === 'about' ? '' : 'home';
   $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo(0, 0);
   if (name === 'setup') renderSetup();
   if (name === 'history') renderHistory();
   if (name === 'about') renderAbout();
+  if (name === 'archive') renderArchive();
   if (name === 'results') requestAnimationFrame(drawOverlay);
 }
 document.addEventListener('click', e => {
@@ -1529,17 +1618,12 @@ function renderHome() {
   for (const [g, el] of [['gym', '#gymModes'], ['tennis', '#tennisModes']]) {
     $(el).innerHTML = FC.MODES.filter(m => m.group === g).map(m => `
       <button class="mode" type="button" data-mode="${m.id}"><span class="ic">${m.icon}</span><b>${esc(m.name)}</b>
-      <small>${m.analyzer === 'reps' ? 'Reps, tempo, form' : m.analyzer === 'footwork' ? 'Split step, recovery' : m.analyzer === 'serve' ? 'Toss, trophy, leg drive' : 'Weight transfer, kinetic chain'}</small></button>`).join('');
+      <small>${m.sub ? esc(m.sub) : m.analyzer === 'reps' ? 'Reps, tempo, form' : m.analyzer === 'footwork' ? 'Split step, recovery' : m.analyzer === 'serve' ? 'Flat, slice or kick' : 'Weight transfer, kinetic chain'}</small></button>`).join('');
   }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = FC.modeById(b.dataset.mode); go('setup'); });
 
 /* ---------------- setup ---------------- */
-const CAM_HINT = {
-  side: 'Side view (from the net post / side fence): best for weight transfer, contact point and serve height.',
-  behind: 'Behind: best for footwork and stance. Weight transfer is measured along your stance (no cm), so it is less precise.',
-  '45': '45°: a compromise. Most checks work, with lower confidence on depth-based ones.'
-};
 function setSeg(container, value) { container.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v ?? b.dataset.unit ?? b.dataset.r) == String(value))); }
 function renderSetup() {
   $('#setupTitle').textContent = `${mode.icon} ${mode.name}`;
@@ -1551,11 +1635,10 @@ function renderSetup() {
     $('#hFt').value = Math.floor(inch / 12); $('#hIn').value = Math.round((inch % 12) * 2) / 2; $('#hCm').value = Math.round(settings.heightCm);
   }
   $('#optHand').classList.toggle('hidden', !mode.options.includes('hand'));
-  $('#optCamera').classList.toggle('hidden', !mode.options.includes('camera'));
+  $('#optServe').classList.toggle('hidden', !mode.options.includes('serveType'));
   $('#optArm').classList.toggle('hidden', !mode.options.includes('arm'));
-  setSeg($('[data-opt=hand]'), settings.hand); setSeg($('[data-opt=camera]'), settings.camera); setSeg($('[data-opt=arm]'), settings.arm);
+  setSeg($('[data-opt=hand]'), settings.hand); setSeg($('[data-opt=serveType]'), settings.serveType); setSeg($('[data-opt=arm]'), settings.arm);
   setSeg($('[data-opt=model]'), settings.model);
-  $('#camHint').textContent = CAM_HINT[settings.camera] || '';
   const fpsSel = settings.fps[mode.id] || mode.fps.def;
   $('#fpsSeg').innerHTML = mode.fps.choices.map(f => `<button type="button" data-v="${f}">${f} fps${f === mode.fps.choices[0] ? ' · faster' : f === mode.fps.choices[mode.fps.choices.length - 1] ? ' · detailed' : ''}</button>`).join('');
   setSeg($('#fpsSeg'), fpsSel);
@@ -1569,12 +1652,15 @@ function filmHTML(m) {
   <li>If you film in Slo-mo, set "Clip speed" on the next screen: exported slow-motion clips play slower than real life.</li></ul>`;
 }
 function scoringHTML(m) {
-  const rows = m.checks.map(c => `<li><b>${esc(c.label)}</b> ${c.weight ? `(${c.weight} pts)` : '(info only)'}: ${esc(c.rule)}</li>`).join('');
-  return `<p>Each ${m.analyzer === 'reps' ? 'rep' : m.analyzer === 'serve' ? 'serve' : m.analyzer === 'footwork' ? 'shot' : 'swing'} starts at 100. Each check <span class="v-pass">passes</span> (nothing off), <span class="v-warn">warns</span> (half its points off) or <span class="v-fail">fails</span> (all its points off).</p>
+  const hd = settings.hand === 'L' ? 'L' : 'R';
+  const rows = m.checks.map(c => `<li><b>${esc(FC.fill(c.label, hd))}</b> ${c.weight ? `(${c.weight} points)` : '(shown, not scored)'}: ${esc(FC.fill(c.rule, hd))}</li>`).join('');
+  const noun = itemNoun(m);
+  return `<p>Each ${noun} starts at 100. Each check is a <span class="v-pass">Pass</span> (nothing off), a <span class="v-warn">Warning</span> (half its points off) or a <span class="v-fail">Miss</span> (all its points off). Bigger checks are worth more points.</p>
   <ul>${rows}</ul>
-  <p>Score = 100 × (1 − points off ÷ points that could be measured). Checks that can't be measured show N/A and never count against you. If less than 50 points' worth can be measured, or pose confidence is under 50%, no score is given. The "one fix" is the check that cost the most points (ties go to the heavier check); the set's main fix is the check that cost the most points across all ${m.analyzer === 'reps' ? 'reps' : 'items'}.</p>
+  <p>If a check can't be seen in your video it shows "Not visible" and doesn't count against you; the score is worked out from the checks that could be seen. If less than half the points can be seen, or your body isn't tracked clearly, no score is given. The "One fix" is the check that cost the most points on that ${noun}; the main fix is the one that cost the most across the whole clip.</p>
+  ${m.analyzer === 'serve' ? `<p class="hint">Written for a ${hd === 'L' ? 'left' : 'right'}-handed player (change it under Handedness).</p>` : ''}
   ${m.unmeasurable ? `<p class="hint">Not measured: ${esc(m.unmeasurable)}</p>` : ''}
-  <p class="hint">Thresholds are coaching rules of thumb for recreational athletes, not research-grade norms.</p>`;
+  <p class="hint">Thresholds are coaching rules of thumb for recreational players, not research-grade norms.</p>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.seg button'); if (!b) return;
@@ -1583,7 +1669,7 @@ document.addEventListener('click', e => {
   const opt = seg.dataset.opt; if (!opt) return;
   if (opt === 'fps') settings.fps[mode.id] = Number(b.dataset.v); else settings[opt] = b.dataset.v;
   saveSettings(); setSeg(seg, b.dataset.v);
-  if (opt === 'camera') $('#camHint').textContent = CAM_HINT[settings.camera] || '';
+  if (opt === 'hand' && mode) $('#scoreBody').innerHTML = scoringHTML(mode);
 });
 function readHeight(silent) {
   let cm = null;
@@ -1629,7 +1715,8 @@ async function loadClip(file) {
   }
   const duration = await fixDuration(v);
   if (!duration) { toast('Could not read the video length.'); return; }
-  clip = { url, name: file.name || 'recording', duration, start: 0, end: Math.min(duration, MAX_SEC), srcFps: null, slow: 1 };
+  clip = { url, name: file.name || 'recording', fileDate: file.lastModified || null, duration, start: 0, end: Math.min(duration, MAX_SEC), srcFps: null, slow: 1 };
+  $('#clipTitle').value = `${mode.name} · ${new Date().toLocaleDateString()}`;
   go('trim');
   $('#clipLen').textContent = `${f1(duration)} s${duration > MAX_SEC ? ' (over 60 s: trim below)' : ''}`;
   const tb = $('#trimBox'); tb.classList.toggle('hidden', duration <= MAX_SEC + 0.05);
@@ -1797,8 +1884,9 @@ $('#btnAnalyze').addEventListener('click', () => {
 $('#btnCancel').addEventListener('click', () => { cancelled = true; });
 
 async function runAnalysis() {
-  const H = readHeight(true) || settings.heightCm;
-  if (!H) { go('setup'); toast('Enter your height first: it calibrates distances.'); $('#hFt').focus(); return; }
+  const entered = readHeight(true) || settings.heightCm;
+  const H = entered || 180.3; // default 5 ft 11 in
+  clip.title = ($('#clipTitle').value || '').trim().slice(0, 80) || `${mode.name} · ${new Date().toLocaleDateString()}`;
   cancelled = false; go('proc');
   const bar = $('#procBar'), txt = $('#procText'), sub = $('#procSub');
   const status = (m, p) => { txt.textContent = m; if (p != null) bar.style.width = Math.round(p * 100) + '%'; };
@@ -1860,73 +1948,109 @@ async function runAnalysis() {
   try { result = FC.analyze(data, Object.assign({}, settings, { heightCm: H, arm: settings.arm }), mode.id); }
   catch (e) { status('Analysis failed'); sub.textContent = e.message; console.error(e); return; }
   result.clip = { start: clip.start, end: clip.end, slow, fps, model: settings.model, delegate: L.delegate };
-  if (result.summary && result.summary.avg != null) addHistory(result);
+  liveId = newId();
+  liveMeta = { id: liveId, date: new Date().toISOString(), title: clip.title, heightCm: H, defaultHeight: !entered, frames: frames.length, fps,
+    file: { name: clip.name, lastModified: clip.fileDate, duration: clip.duration, start: clip.start, end: clip.end },
+    setup: { hand: settings.hand, fps, model: settings.model, heightCm: H, serveType: settings.serveType } };
+  if (result.summary && result.summary.avg != null) saveHistory(toStored(result, liveMeta));
   renderResults();
   go('results');
 }
 
-/* ---------------- results ---------------- */
-const ST_ICON = { pass: '✅', warn: '⚠️', fail: '❌', na: '➖', info: 'ℹ️' };
+/* ---------------- results (shared by live results and the archive) ---------------- */
+const ST_ICON = { pass: '✅', warn: '⚠️', fail: '❌', na: '➖' };
+const ST_WORD = { pass: 'Pass', warn: 'Warning', fail: 'Miss', na: 'Not visible' };
 const scoreColor = s => s == null ? 'var(--tx2)' : s >= 85 ? 'var(--ok)' : s >= 65 ? 'var(--acc)' : s >= 45 ? 'var(--warn)' : 'var(--bad)';
-function itemNoun(m, plural) { const n = m.analyzer === 'reps' ? 'rep' : m.analyzer === 'serve' ? 'serve' : m.analyzer === 'footwork' ? 'shot' : 'swing'; return plural ? n + 's' : n; }
-function renderResults() {
-  const p = $('#player'); if (p.src !== clip.url) { p.src = clip.url; p.load(); }
-  p.currentTime = clip.start;
-  $('#resTitle').textContent = `${mode.icon} ${mode.name}`;
-  $('#resScoring').innerHTML = scoringHTML(mode);
-  const R = result; let h = '';
-  if (!R.quality.ok) {
-    h += `<div class="card err"><h3>Can't score this clip</h3><p>No scores were produced, because the pose data wasn't good enough to trust:</p><ul>${R.quality.issues.map(i => `<li><b>${esc(i.what)}</b><br>${esc(i.fix)}</li>`).join('')}</ul>
-      <p><b>How to re-film for ${esc(mode.name)}:</b></p>${filmHTML(mode)}</div>`;
-  } else if (R.noItems) {
-    h += `<div class="card err"><h3>Nothing to score</h3><p>${esc(R.noItems)}</p>${filmHTML(mode)}</div>`;
-  } else {
-    const S = R.summary;
-    const noun = itemNoun(mode, true);
-    h += `<div class="card"><div class="summary"><div class="ring" style="--p:${S.avg || 0};--c:${scoreColor(S.avg)}"><b>${S.avg == null ? '—' : S.avg}</b><small>avg / 100</small></div>
-      <div><div class="verdict">${S.count} ${S.count === 1 ? itemNoun(mode) : noun}</div><div class="hint">${S.scoredCount < S.count ? `${S.count - S.scoredCount} not scored (low confidence)` : 'all scored'}</div>
-      ${mode.analyzer === 'groundstroke' && S.weightVerdicts ? `<div class="hint">Weight transfer: ${Object.entries(S.weightVerdicts).map(([k, v]) => `${esc(k)} ×${v}`).join(', ') || 'n/a'}</div>` : ''}
-      ${mode.analyzer === 'footwork' ? `<div class="hint">Split step on ${Math.round(S.splitRate * 100)}% of shots · ~${r0(S.distanceCm / 100)} m covered across the frame</div>` : ''}</div></div>
-      <div class="stats"><div class="stat"><b>${S.count}</b><span>${noun}</span></div><div class="stat"><b>${S.best ? '#' + S.best.index : '—'}</b><span>best ${S.best ? S.best.score : ''}</span></div><div class="stat"><b>${S.worst ? '#' + S.worst.index : '—'}</b><span>worst ${S.worst ? S.worst.score : ''}</span></div></div>
-      ${S.mainFix ? `<div class="fix"><b>${mode.analyzer === 'reps' ? 'Next-set fix' : 'Main fix'}${S.mainFix.count ? ` · ${esc(S.mainFix.label)} (${S.mainFix.count}/${S.scoredCount})` : ''}</b>${esc(S.mainFix.text)}</div>` : ''}
-      ${S.mainFix && S.mainFix.drill ? `<div class="drill"><b>Drill:</b> ${esc(S.mainFix.drill)}</div>` : ''}
-      </div>`;
-  }
-  const notes = (R.notes || []).slice();
-  if (R.calib && isFinite(R.calib.pxPerCm)) notes.push(`Calibration: ${R.calib.pxPerCm.toFixed(2)} px per cm (from your height, ${R.calib.method}). Distances are approximate (±10% or worse if you move toward/away from the camera).`);
-  if (mode.analyzer === 'reps' && R.side && R.side !== 'B') notes.push(`Analysed your ${R.side === 'L' ? 'left' : 'right'} arm${R.sideAuto ? ' (auto-detected; change under Working arm)' : ''}.`);
-  if (mode.unmeasurable) notes.push('Not measured: ' + mode.unmeasurable);
-  notes.push(`Analysed ${data.frames.length} frames at ${result.clip.fps} fps (${result.clip.delegate}, ${result.clip.model} model). Pose found in ${Math.round(R.quality.detectRate * 100)}% of frames, mean confidence ${Math.round(R.quality.meanVis * 100)}%.`);
-  h += `<div class="card"><b>Notes</b><ul class="hint">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
-  for (const it of R.items) h += itemHTML(it);
-  $('#resBody').innerHTML = h;
-  // key frames
-  const ev = R.events || [];
-  $('#keyChips').innerHTML = ev.map((e, i) => `<button type="button" class="chip${e.key ? ' key' : ''}" data-ev="${i}">${esc(e.label)} · ${f1(e.t)}s</button>`).join('') || '<span class="hint">No key frames.</span>';
-  $('#scrub').value = 0;
+const CAM_NAME = { side: 'Side view', behind: 'Behind / front', '45': '45° view' };
+function itemNoun(m, plural) { const n = !m ? 'item' : m.analyzer === 'reps' ? 'rep' : m.analyzer === 'serve' ? 'serve' : m.analyzer === 'footwork' ? 'shot' : 'swing'; return plural ? n + 's' : n; }
+function linkHTML(l) { return l && /^https:\/\//.test(l.url) ? ` <a class="ext" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : ''; }
+function buildNotes(R, meta) {
+  const m = FC.modeById(R.mode); const notes = (R.notes || []).slice();
+  if (meta.defaultHeight) notes.push('No height entered, so 5′11″ was used. Enter your height on the setup screen for accurate distances.');
+  if (R.calib && isFinite(R.calib.pxPerCm)) notes.push(`Distances are scaled from your height (${Math.round(R.heightCm)} cm) and are approximate (about ±10%).`);
+  if (m && m.analyzer === 'reps' && R.side && R.side !== 'B') notes.push(`Analysed your ${R.side === 'L' ? 'left' : 'right'} arm${R.sideAuto ? ' (auto-detected; change it under Working arm)' : ''}.`);
+  if (m && m.unmeasurable) notes.push('Not measured: ' + m.unmeasurable);
+  if (meta.frames) notes.push(`Analysed ${meta.frames} frames at ${meta.fps} fps. Body found in ${Math.round(R.quality.detectRate * 100)}% of frames.`);
+  return notes;
 }
-function itemHTML(it) {
-  const sc = it.score;
-  let body = '';
+function toStored(R, meta) {
+  const S = R.summary || {};
+  const m = FC.modeById(R.mode);
+  return { v: 2, id: meta.id, date: meta.date, mode: R.mode, modeName: m ? m.name : R.mode, title: meta.title || '', file: meta.file || null,
+    score: S.avg == null ? null : S.avg, count: S.count || 0,
+    summary: { avg: S.avg == null ? null : S.avg, count: S.count || 0, scoredCount: S.scoredCount || 0, mainFix: S.mainFix || null,
+      weightVerdicts: S.weightVerdicts || null, grips: S.grips || null, splitRate: S.splitRate == null ? null : S.splitRate, distanceCm: S.distanceCm == null ? null : S.distanceCm },
+    quality: { ok: R.quality.ok, issues: R.quality.issues }, noItems: R.noItems || null, notes: buildNotes(R, meta), camera: R.camera || null,
+    items: (R.items || []).map(it => ({ index: it.index, title: it.title, score: it.score, headline: it.headline || '', unscoredReason: it.unscoredReason || null, note: it.note || null,
+      checks: (it.checks || []).filter(c => c.status !== 'info').map(c => ({ id: c.id, label: c.label, status: c.status })),
+      fix: it.fix || null, drill: it.drill || null, link: it.link || null, stats: it.stats || [], phases: it.phases || null,
+      keyT: ((R.events || []).find(e => e.item === it.index && e.key) || {}).t })),
+    events: (R.events || []).map(e => ({ t: e.t, label: e.label, key: !!e.key, item: e.item })),
+    setup: meta.setup || {} };
+}
+function analysisHTML(st, live) {
+  const m = FC.modeById(st.mode);
+  let h = '';
+  if (!st.quality || !st.quality.ok) {
+    h += `<div class="card err"><h3>Can't score this clip</h3><p>No scores were given, because your body wasn't tracked well enough to trust:</p><ul>${((st.quality && st.quality.issues) || []).map(i => `<li><b>${esc(i.what)}</b><br>${esc(i.fix)}</li>`).join('')}</ul>${m ? `<p><b>How to re-film:</b></p>${filmHTML(m)}` : ''}</div>`;
+    return h;
+  }
+  if (st.noItems) return `<div class="card err"><h3>Nothing to score</h3><p>${esc(st.noItems)}</p>${m ? filmHTML(m) : ''}</div>`;
+  const S = st.summary; const noun = itemNoun(m, S.count !== 1);
+  const extra = [];
+  if (S.weightVerdicts) extra.push('Weight transfer: ' + Object.entries(S.weightVerdicts).map(([k, v]) => `${k.toLowerCase()} ×${v}`).join(', '));
+  if (S.grips) extra.push('Grip: ' + Object.entries(S.grips).map(([k, v]) => `${k} ×${v}`).join(', '));
+  if (S.splitRate != null) extra.push(`Split step on ${Math.round(S.splitRate * 100)}% of shots`);
+  h += `<div class="card"><div class="summary"><div class="ring" style="--p:${S.avg || 0};--c:${scoreColor(S.avg)}"><b>${S.avg == null ? '—' : S.avg}</b><small>/ 100</small></div>
+    <div><div class="verdict">${S.count} ${noun}</div>${extra.map(x => `<div class="hint">${esc(x)}</div>`).join('')}${S.scoredCount < S.count ? `<div class="hint">${S.count - S.scoredCount} not scored (body not clear enough)</div>` : ''}</div></div>
+    ${S.mainFix ? `<div class="fix"><b>${m && m.analyzer === 'reps' ? 'Next-set fix' : 'Main fix'}</b>${esc(S.mainFix.text || S.mainFix)}</div>` : ''}
+    ${S.mainFix && S.mainFix.drill ? `<div class="drill"><b>Drill:</b> ${esc(S.mainFix.drill)}${linkHTML(S.mainFix.link)}</div>` : ''}</div>`;
+  if (live && st.camera) {
+    h += `<div class="card cam"><span class="hint">Camera: <b>${esc(CAM_NAME[st.camera.view])}</b> ${st.camera.auto ? (st.camera.sure ? '(auto-detected)' : '(best guess)') : '(set by you)'}</span>
+      <div class="chips">${['side', 'behind', '45'].map(v => `<button type="button" class="chip${st.camera.view === v ? ' on' : ''}" data-cam="${v}">${CAM_NAME[v]}</button>`).join('')}</div></div>`;
+  }
+  for (const it of st.items || []) h += itemHTML(it, live);
+  if (st.notes && st.notes.length) h += `<details class="card guide"><summary>ℹ️ About this analysis</summary><ul class="hint">${st.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`;
+  return h;
+}
+function itemHTML(it, live) {
+  const sc = it.score; let body = '';
+  if (it.note) body += `<p class="hint">${esc(it.note)}</p>`;
+  if (it.unscoredReason) body += `<p class="warn">${esc(it.unscoredReason)}</p>`;
   if (it.phases) {
     const tot = it.phases.reduce((s, p) => s + Math.max(0.05, p.s), 0);
-    body += `<div class="phases">${it.phases.map((p, i) => `<div class="ph${i}" style="flex:${Math.max(0.05, p.s) / tot}" title="${esc(p.name)}">${f1(p.s)}s</div>`).join('')}</div>
+    body += `<div class="phases">${it.phases.map((p, i) => `<div class="ph${i}" style="flex:${Math.max(0.05, p.s) / tot}">${f1(p.s)}s</div>`).join('')}</div>
       <div class="hint">${it.phases.map(p => `${esc(p.name)} ${f1(p.s)}s`).join(' · ')}</div>`;
   }
-  if (it.unscoredReason) body += `<p class="warn">${esc(it.unscoredReason)}</p>`;
+  if (it.checks && it.checks.length) body += `<div class="checklist">${it.checks.map(c => `<div class="crow"><span>${ST_ICON[c.status] || ''}</span><span>${esc(c.label)}</span><b class="v-${c.status}">${ST_WORD[c.status] || ''}</b></div>`).join('')}</div>`;
   if (it.fix) body += `<div class="fix"><b>One fix</b>${esc(it.fix)}</div>`;
-  else if (sc != null) body += `<div class="fix"><b>One fix</b>Nothing to fix here: every measured check passed.</div>`;
-  if (it.drill) body += `<div class="drill"><b>Drill:</b> ${esc(it.drill)}</div>`;
-  if (it.checks && it.checks.length) {
-    body += `<table class="checks">${it.checks.map(c => `<tr><td>${ST_ICON[c.status] || ''}</td><td><b>${esc(c.label)}</b><div class="val">${esc(c.value)}</div>${c.detail && (c.status === 'na' || c.id === 'weight' || c.id === 'chain' || c.id === 'trophy') ? `<div class="val">${esc(c.detail)}</div>` : ''}</td><td class="v-${c.status}">${c.status === 'na' ? 'N/A' : c.status === 'info' ? 'info' : c.deduction ? '−' + c.deduction : '✓'}</td></tr>`).join('')}</table>`;
-    if (sc != null) body += `<p class="hint">Points off: ${it.deductions} of ${it.measuredWeight} measurable → ${sc}/100.</p>`;
-  }
-  if (it.metrics) body += `<div class="metrics">${it.metrics.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
-  const keyT = result.events.find(e => e.item === it.index && e.key);
-  if (keyT) body += `<div class="actions"><button type="button" class="btn" data-seek="${keyT.t}">▶ Show ${esc(keyT.label.toLowerCase())}</button></div>`;
+  else if (sc != null) body += `<div class="fix"><b>One fix</b>Nothing to fix here. Keep doing what you did.</div>`;
+  if (it.drill) body += `<div class="drill"><b>Drill:</b> ${esc(it.drill)}${linkHTML(it.link)}</div>`;
+  if (it.stats && it.stats.length) body += `<div class="stats1">${it.stats.map(([k, v, why]) => `<div><span class="hint">${esc(k)}</span> <b>${esc(v)}</b>${why ? `<div class="hint">${esc(why)}</div>` : ''}</div>`).join('')}</div>`;
+  if (live && it.keyT != null) body += `<div class="actions"><button type="button" class="btn" data-seek="${it.keyT}">▶ Show in video</button></div>`;
+  else if (it.keyT != null) body += `<p class="hint">Key moment at ${f1(it.keyT)} s into the analysed part of your video.</p>`;
   return `<details class="item"><summary><div class="badge" style="color:${scoreColor(sc)}">${sc == null ? '—' : sc}</div>
     <div class="meta"><b>${esc(it.title)}</b><span>${esc(it.headline || '')}</span></div><span class="hint">›</span></summary><div class="body">${body}</div></details>`;
 }
+let liveId = null, liveMeta = null;
+function renderResults() {
+  const p = $('#player'); if (p.src !== clip.url) { p.src = clip.url; p.load(); }
+  p.currentTime = clip.start;
+  $('#resTitle').textContent = clip.title || `${mode.icon} ${mode.name}`;
+  $('#resScoring').innerHTML = scoringHTML(mode);
+  const st = toStored(result, liveMeta || {});
+  $('#resBody').innerHTML = analysisHTML(st, true);
+  const ev = result.events || [];
+  $('#keyChips').innerHTML = ev.map((e, i) => `<button type="button" class="chip${e.key ? ' key' : ''}" data-ev="${i}">${esc(e.label)}</button>`).join('') || '<span class="hint">No key moments.</span>';
+  $('#scrub').value = 0;
+}
+document.addEventListener('click', e => {
+  const cb = e.target.closest('[data-cam]'); if (!cb || !data) return;
+  // re-score with a different camera angle (no need to re-run pose detection)
+  result = Object.assign(FC.analyze(data, Object.assign({}, settings, { heightCm: liveMeta.heightCm, camera: cb.dataset.cam }), mode.id), { clip: result.clip });
+  if (result.summary && result.summary.avg != null) saveHistory(toStored(result, liveMeta));
+  renderResults(); toast('Re-scored for ' + CAM_NAME[cb.dataset.cam]);
+});
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-ev]'); const s = e.target.closest('[data-seek]');
   let t = null;
@@ -2045,62 +2169,108 @@ function angleLabels(g, f, sx, sy, ox, oy) {
 }
 window.addEventListener('resize', () => { if ($('#s-results').classList.contains('active')) requestAnimationFrame(() => {}); });
 
-/* ---------------- history ---------------- */
+/* ---------------- history (trends) + archive (saved analyses) ---------------- */
 function getHist() { const h = load(LS_HIST, []); return Array.isArray(h) ? h : []; }
-function addHistory(R) {
-  const S = R.summary; const h = getHist();
-  h.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: new Date().toISOString(), mode: mode.id, modeName: mode.name,
-    score: S.avg, count: S.count, scores: R.items.map(i => i.score), best: S.best, worst: S.worst,
-    mainFix: S.mainFix ? S.mainFix.text : null, mainFixCheck: S.mainFix ? S.mainFix.label : null,
-    extra: mode.analyzer === 'groundstroke' ? { weightTransfer: S.weightVerdicts } : mode.analyzer === 'footwork' ? { splitRate: S.splitRate, distanceM: Math.round(S.distanceCm) / 100 } : {},
-    setup: { camera: settings.camera, hand: settings.hand, fps: result.clip ? result.clip.fps : null, model: settings.model, heightCm: settings.heightCm } });
+function saveHistory(entry) {
+  const h = getHist(); const i = h.findIndex(x => x.id === entry.id);
+  if (i >= 0) h[i] = entry; else h.push(entry);
   save(LS_HIST, h);
 }
-let histFilter = 'all';
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function entryTitle(e) { return e.title || `${e.modeName} · ${new Date(e.date).toLocaleDateString()}`; }
+let histFilter = 'all', histZoom = 10;
 function trendSVG(entries, title) {
-  const W = 640, H = 200, pl = 34, pr = 12, pt = 26, pb = 26;
-  const pts = entries.map((e, i) => [pl + (entries.length === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (entries.length - 1)), pt + (1 - e.score / 100) * (H - pt - pb)]);
+  const W = 640, H = 210, pl = 34, pr = 16, pt = 26, pb = 28;
+  const n = entries.length;
+  const pts = entries.map((e, i) => [pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), pt + (1 - e.score / 100) * (H - pt - pb)]);
   const grid = [0, 50, 100].map(v => { const y = pt + (1 - v / 100) * (H - pt - pb); return `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#263043"/><text x="${pl - 6}" y="${y + 4}" fill="#9aa7b8" font-size="11" text-anchor="end">${v}</text>`; }).join('');
-  const line = pts.length > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#c6ff3d" stroke-width="3" stroke-linejoin="round"/>` : '';
-  const dots = pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#0a0d12" stroke="#c6ff3d" stroke-width="3"><title>${esc(new Date(entries[i].date).toLocaleString())}: ${entries[i].score}</title></circle>`).join('');
-  const first = entries[0], last = entries[entries.length - 1];
-  const lbl = `<text x="${pl}" y="${H - 6}" fill="#9aa7b8" font-size="11">${esc(new Date(first.date).toLocaleDateString())}</text>` + (entries.length > 1 ? `<text x="${W - pr}" y="${H - 6}" fill="#9aa7b8" font-size="11" text-anchor="end">${esc(new Date(last.date).toLocaleDateString())}</text>` : '');
-  const delta = entries.length > 1 ? last.score - first.score : null;
-  return `<div><b>${esc(title)}</b> <span class="hint">${entries.length} session${entries.length > 1 ? 's' : ''}${delta != null ? ` · ${delta >= 0 ? '+' : ''}${delta} since first` : ''}</span></div>
+  const line = n > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#c6ff3d" stroke-width="3" stroke-linejoin="round"/>` : '';
+  const dots = pts.map((p, i) => `<g class="pt" data-open="${esc(entries[i].id)}" role="button" tabindex="0" aria-label="${esc(entryTitle(entries[i]))}: ${entries[i].score}"><circle cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#0a0d12" stroke="#c6ff3d" stroke-width="3"/>${n <= 12 ? `<text x="${p[0]}" y="${p[1] - 12}" fill="#eef3f8" font-size="11" text-anchor="middle">${entries[i].score}</text>` : ''}</g>`).join('');
+  const lbl = n ? `<text x="${pl}" y="${H - 8}" fill="#9aa7b8" font-size="11">${esc(new Date(entries[0].date).toLocaleDateString())}</text>` + (n > 1 ? `<text x="${W - pr}" y="${H - 8}" fill="#9aa7b8" font-size="11" text-anchor="end">${esc(new Date(entries[n - 1].date).toLocaleDateString())}</text>` : '') : '';
+  const delta = n > 1 ? entries[n - 1].score - entries[0].score : null;
+  return `<div><b>${esc(title)}</b> <span class="hint">${n} session${n > 1 ? 's' : ''}${delta != null ? ` · ${delta >= 0 ? '+' : ''}${delta} since the first one shown` : ''}</span></div>
     <svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} score trend">${grid}${line}${dots}${lbl}</svg>`;
 }
+function modesWith(h) { return FC.MODES.filter(m => h.some(e => FC.modeById(e.mode) === m)); }
 function renderHistory() {
   const h = getHist().filter(e => e.score != null);
-  const modesUsed = FC.MODES.filter(m => h.some(e => e.mode === m.id));
-  if (histFilter !== 'all' && !modesUsed.some(m => m.id === histFilter)) histFilter = 'all';
+  const used = modesWith(h);
+  if (histFilter !== 'all' && !used.some(m => m.id === histFilter)) histFilter = 'all';
   $('#histModes').innerHTML = [`<button type="button" class="chip${histFilter === 'all' ? ' on' : ''}" data-hf="all">All</button>`]
-    .concat(modesUsed.map(m => `<button type="button" class="chip${histFilter === m.id ? ' on' : ''}" data-hf="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
-  const shown = h.filter(e => histFilter === 'all' || e.mode === histFilter).sort((a, b) => a.date.localeCompare(b.date));
-  const charts = (histFilter === 'all' ? modesUsed : modesUsed.filter(m => m.id === histFilter))
-    .map(m => trendSVG(h.filter(e => e.mode === m.id).sort((a, b) => a.date.localeCompare(b.date)).slice(-30), `${m.icon} ${m.name}`)).join('<hr style="border:0;border-top:1px solid #263043;margin:14px 0">');
-  $('#trendCard').innerHTML = charts || '<p class="hint center">No sessions yet. Analyse a clip and your scores will appear here.</p>';
-  $('#histList').innerHTML = shown.length ? `<div class="card" style="padding:0">${shown.slice().reverse().map(e => `<div class="hist">
-    <div class="badge" style="color:${scoreColor(e.score)}">${e.score}</div>
-    <div class="meta"><b>${esc(e.modeName)}</b> <span>${esc(new Date(e.date).toLocaleString())} · ${e.count} ${e.mode === 'curl' || e.mode === 'row' || e.mode === 'pullup' ? 'reps' : 'items'}</span><span>${esc(e.mainFix || '')}</span></div>
-    <button type="button" data-del="${esc(e.id)}" aria-label="Delete session">🗑</button></div>`).join('')}</div>` : '';
+    .concat(used.map(m => `<button type="button" class="chip${histFilter === m.id ? ' on' : ''}" data-hf="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
+  $('#histZoom').innerHTML = [[10, 'Last 10'], [30, 'Last 30'], [0, 'All']].map(([v, l]) => `<button type="button" class="chip${histZoom === v ? ' on' : ''}" data-hz="${v}">${l}</button>`).join('');
+  const charts = (histFilter === 'all' ? used : used.filter(m => m.id === histFilter)).map(m => {
+    let list = h.filter(e => FC.modeById(e.mode) === m).sort((a, b) => a.date.localeCompare(b.date));
+    if (histZoom) list = list.slice(-histZoom);
+    return trendSVG(list, `${m.icon} ${m.name}`);
+  }).join('<hr class="sep">');
+  $('#trendCard').innerHTML = charts ? charts + '<p class="hint center">Tap a point to open that session.</p>' : '<p class="hint center">No sessions yet. Analyse a clip and your scores will show up here.</p>';
+}
+let archFilter = 'all';
+function renderArchive() {
+  const h = getHist();
+  const used = modesWith(h);
+  if (archFilter !== 'all' && !used.some(m => m.id === archFilter)) archFilter = 'all';
+  $('#archModes').innerHTML = [`<button type="button" class="chip${archFilter === 'all' ? ' on' : ''}" data-af="all">All</button>`]
+    .concat(used.map(m => `<button type="button" class="chip${archFilter === m.id ? ' on' : ''}" data-af="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
+  const list = h.filter(e => archFilter === 'all' || FC.modeById(e.mode) && FC.modeById(e.mode).id === archFilter).sort((a, b) => b.date.localeCompare(a.date));
+  $('#archList').innerHTML = list.length ? `<div class="card" style="padding:0">${list.map(e => `<button type="button" class="hist" data-open="${esc(e.id)}">
+    <div class="badge" style="color:${scoreColor(e.score)}">${e.score == null ? '—' : e.score}</div>
+    <div class="meta"><b>${esc(entryTitle(e))}</b><span>${esc(e.modeName)} · ${esc(new Date(e.date).toLocaleString())}</span><span>${esc((e.summary && e.summary.mainFix && e.summary.mainFix.text) || e.mainFix || '')}</span></div><span class="hint">›</span></button>`).join('')}</div>`
+    : '<p class="hint center">No saved analyses yet.</p>';
+}
+let openId = null;
+function openSession(id) {
+  const e = getHist().find(x => x.id === id); if (!e) { toast('That session was deleted.'); return; }
+  openId = id; go('session');
+  const m = FC.modeById(e.mode);
+  $('#sessTitle').value = e.title || entryTitle(e);
+  $('#sessMeta').textContent = `${m ? m.icon + ' ' : ''}${e.modeName} · analysed ${new Date(e.date).toLocaleString()}`;
+  const f = e.file;
+  $('#sessFile').innerHTML = f ? `<b>Original video:</b> ${esc(f.name || 'unnamed')}${f.lastModified ? ` · file date ${esc(new Date(f.lastModified).toLocaleString())}` : ''}${f.duration ? ` · ${f1(f.duration)} s` : ''}${f.start ? ` (analysed from ${f1(f.start)} s)` : ''}<br><span class="hint">Search your Photos/Gallery for this name or date. Some phones show the upload time as the file date.</span>`
+    : '<span class="hint">No video details were saved for this session.</span>';
+  const live = liveId === id && result && clip;
+  $('#sessLive').classList.toggle('hidden', !live);
+  $('#sessBody').innerHTML = e.v === 2 ? analysisHTML(e, false)
+    : `<div class="card"><div class="summary"><div class="ring" style="--p:${e.score || 0};--c:${scoreColor(e.score)}"><b>${e.score}</b><small>/ 100</small></div><div><div class="verdict">${e.count} items</div><div class="hint">Saved before archive details existed, so only the score and main fix were kept.</div></div></div>${e.mainFix ? `<div class="fix"><b>Main fix</b>${esc(e.mainFix)}</div>` : ''}</div>`;
 }
 document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { openSession(o.dataset.open); return; }
   const f = e.target.closest('[data-hf]'); if (f) { histFilter = f.dataset.hf; renderHistory(); return; }
-  const d = e.target.closest('[data-del]');
-  if (d) {
-    if (!d.classList.contains('confirm')) { d.classList.add('confirm'); d.textContent = 'Delete?'; setTimeout(() => { d.classList.remove('confirm'); d.textContent = '🗑'; }, 3000); return; }
-    save(LS_HIST, getHist().filter(x => x.id !== d.dataset.del)); toast('Session deleted'); renderHistory();
-  }
+  const z = e.target.closest('[data-hz]'); if (z) { histZoom = Number(z.dataset.hz); renderHistory(); return; }
+  const a = e.target.closest('[data-af]'); if (a) { archFilter = a.dataset.af; renderArchive(); return; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest && e.target.closest('g[data-open]'); if (o) openSession(o.dataset.open); } });
+$('#sessSave').addEventListener('click', () => {
+  const h = getHist(); const e = h.find(x => x.id === openId); if (!e) return;
+  e.title = $('#sessTitle').value.trim().slice(0, 80); save(LS_HIST, h); toast('Title saved');
+});
+$('#sessLive').addEventListener('click', () => go('results'));
+$('#sessDel').addEventListener('click', ev => {
+  const b = ev.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete this session'; }, 3000); return; }
+  delete b.dataset.armed; b.textContent = 'Delete this session';
+  save(LS_HIST, getHist().filter(x => x.id !== openId)); toast('Session deleted'); go('archive');
 });
 $('#btnClearAll').addEventListener('click', e => {
   const b = e.currentTarget;
-  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete everything'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete all history'; }, 3500); return; }
-  localStorage.removeItem(LS_HIST); delete b.dataset.armed; b.textContent = 'Delete all history'; toast('All history deleted'); renderHistory();
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete everything'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete all sessions'; }, 3500); return; }
+  localStorage.removeItem(LS_HIST); delete b.dataset.armed; b.textContent = 'Delete all sessions'; toast('All sessions deleted'); renderArchive();
 });
 $('#btnExport').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ app: 'FormCheck', version: FC.VERSION, exportedAt: new Date().toISOString(), sessions: getHist() }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `formcheck-history-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const inc = Array.isArray(j) ? j : j.sessions;
+    if (!Array.isArray(inc)) throw new Error('not a FormCheck export');
+    const h = getHist(); const ids = new Set(h.map(x => x.id)); let added = 0;
+    for (const s of inc) if (s && s.id && s.mode && s.date && !ids.has(s.id)) { h.push(s); ids.add(s.id); added++; }
+    save(LS_HIST, h); toast(`Imported ${added} session${added === 1 ? '' : 's'}`); renderArchive();
+  } catch (err) { toast('Could not import: ' + err.message); }
 });
 
 /* ---------------- offline / about ---------------- */
@@ -2141,7 +2311,8 @@ initSW().then(updatePill);
 updatePill();
 // small hook for automated smoke tests (no effect on normal use)
 window.FormCheckApp = { go, get result() { return result; },
-  _test: { set(m, c, r, d) { mode = FC.modeById(m); clip = c; result = r; data = d; }, renderResults, renderHistory, addHistory, renderSetup } };
+  _test: { set(m, c, r, d, meta) { mode = FC.modeById(m); clip = c; result = r; data = d; liveMeta = meta || { id: newId(), date: new Date().toISOString(), title: c.title, heightCm: 170, file: { name: 'IMG_0001.MOV', lastModified: Date.now(), duration: 20 } }; liveId = liveMeta.id; },
+    save() { saveHistory(toStored(result, liveMeta)); return liveMeta.id; }, renderResults, renderHistory, renderArchive, openSession, renderSetup } };
 
 </script>
 </body>
