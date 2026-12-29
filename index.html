@@ -291,8 +291,8 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
 
   <!-- TECHNIQUE -->
   <section class="screen" id="s-technique" aria-label="Technique">
-    <h1 class="title">Technique</h1>
-    <p class="hint">What good form looks like, with the same angles and distances the app checks.</p>
+    <h1 class="title">Tennis technique</h1>
+    <p class="hint">What good tennis form looks like, with the same angles and distances the app checks. The scoring method at the bottom applies to every mode, gym included.</p>
     <div id="techBody"></div>
   </section>
 
@@ -593,7 +593,8 @@ function runChecks(defs, ctx, item) {
   const results = defs.map(d => {
     let r; try { r = d.measure(ctx, item) || NA(); } catch (e) { r = NA('Measurement failed: ' + e.message); }
     const hand = ctx.settings && ctx.settings.hand === 'L' ? 'L' : 'R';
-    r.id = d.id; r.label = fill(d.label, hand); r.fix = fill(r.fix, hand); r.drill = fill(r.drill, hand); r.weight = d.weight || 0;
+    const gs = ctx.mode && ctx.mode.analyzer === 'reps' ? ctx.side : null;
+    r.id = d.id; r.label = fill(d.label, hand, gs); r.fix = fill(r.fix, hand, gs); r.drill = fill(r.drill, hand, gs); r.weight = d.weight || 0;
     r.deduction = r.status === 'fail' ? r.weight : r.status === 'warn' ? Math.round(r.weight / 2) : 0;
     if (r.status === 'info') r.deduction = 0;
     return r;
@@ -614,7 +615,12 @@ function sideWords(hand) {
   return { '{HIT_ARM}': `${hit} arm (hitting arm)`, '{TOSS_ARM}': `${toss} arm (tossing arm)`, '{HIT_SIDE}': hit, '{TOSS_SIDE}': toss,
     '{FRONT_FOOT}': `${toss} foot (front foot)`, '{Hit}': hit[0].toUpperCase() + hit.slice(1), '{Toss}': toss[0].toUpperCase() + toss.slice(1) };
 }
-function fill(text, hand) { if (!text) return text; const w = sideWords(hand); return String(text).replace(/\{[A-Za-z_]+\}/g, k => w[k] || k); }
+function fill(text, hand, side) {
+  if (!text) return text; const w = sideWords(hand);
+  if (side === 'L' || side === 'R') { const sw = side === 'L' ? 'left' : 'right'; w['{ARM}'] = `${sw} arm`; w['{SIDE}'] = sw; }
+  else { w['{ARM}'] = 'arms'; w['{SIDE}'] = ''; }
+  return String(text).replace(/\{[A-Za-z_]+\}/g, k => w[k] || k);
+}
 FC.fill = fill;
 
 function summarize(items, defs) {
@@ -674,12 +680,12 @@ function findReps(r, t, v) {
     if (v) {
       const vu = argmax(v, s, te), vd = argmin(v, tx, e);
       if (vu >= 0) {
-        const lim = 0.15 * v[vu];
+        const lim = 0.08 * v[vu];
         for (let i = vu; i >= m0; i--) { if (isNaN(v[i])) break; if (v[i] < lim || r[i] <= base0 + 0.03 * (peak - base0)) { s = Math.min(s, i); break; } }
         for (let i = vu; i <= p; i++) { if (isNaN(v[i])) break; if (v[i] < lim) { te = Math.max(te, i); break; } }
       }
       if (vd >= 0) {
-        const lim = 0.15 * -v[vd];
+        const lim = 0.08 * -v[vd];
         for (let i = vd; i >= p; i--) { if (isNaN(v[i])) break; if (-v[i] < lim) { tx = Math.min(tx, i); break; } }
         for (let i = vd; i <= m1; i++) { if (isNaN(v[i])) break; if (-v[i] < lim || r[i] <= base1 + 0.03 * (peak - base1)) { e = Math.max(e, i); reached = true; break; } }
       }
@@ -743,8 +749,9 @@ function analyzeReps(ctx, mode) {
       Object.assign(rep, { checks: [], score: null, unscoredReason: `Pose confidence was low during this rep (${Math.round(rep.conf * 100)}%), so it was not scored.` });
     } else Object.assign(rep, runChecks(mode.checks, ctx, rep));
     rep.title = tag;
-    rep.headline = `${f1(rep.lift)}s up · ${f1(rep.hold)}s hold · ${f1(rep.lower)}s down`;
-    rep.phases = [{ name: 'Lift', s: rep.lift }, { name: 'Squeeze/hold', s: rep.hold }, { name: 'Lower', s: rep.lower }];
+    const pn = mode.phaseNames || ['Lift', 'Squeeze', 'Lower'];
+    rep.phases = [{ name: pn[0], s: rep.lift }, { name: pn[1], s: rep.hold }, { name: pn[2], s: rep.lower }];
+    rep.headline = rep.phases.map(p => `${p.name.toLowerCase()} ${f1(p.s)}s`).join(' · ');
     rep.stats = [];
     result.items.push(rep);
   });
@@ -769,11 +776,11 @@ function wristPath(ctx, rep, s) {
 }
 function tempoCheck(passS, warnS, ideal) {
   return (ctx, rep) => {
-    const st = gradeHigh(rep.lower, passS, warnS);
-    return { status: st, value: `${f1(rep.lower)}s lowering`,
-      fix: `Lower slower: ${f1(rep.lower)}s down, aim for ${ideal}.`,
-      detail: `Lift ${f1(rep.lift)}s, hold ${f1(rep.hold)}s, lower ${f1(rep.lower)}s.`,
-      drill: `Count "one-thousand, two-thousand" out loud on every lowering phase; drop the weight 10–20% if you can't.` };
+    const ecc = ctx.mode.eccentric || 'lower';
+    const v = rep[ecc];
+    return { status: gradeHigh(v, passS, warnS), value: `${f1(v)}s lowering`,
+      fix: `Lower the weight more slowly: about ${ideal} on the way down. Yours took ${f1(v)}s.`,
+      drill: 'Count "one-thousand, two-thousand" out loud every time the weight goes down. If you can\'t control it, use a lighter weight.' };
   };
 }
 
@@ -1401,133 +1408,253 @@ FC.CHECKS = CHECKS;
 const sideReq = s => s === 'B' ? [0, 11, 12, 13, 14, 15, 16, 23, 24] : [0, SIDE[s].SH, SIDE[s].EL, SIDE[s].WR, SIDE[s].HIP, SIDE[s].EAR];
 const MODES = [
   {
-    id: 'curl', group: 'gym', name: 'Dumbbell curl', icon: '💪', analyzer: 'reps', unilateral: true, options: ['arm'],
-    fps: { choices: [15, 20, 30], def: 20 },
+    id: 'curl', group: 'gym', name: 'Dumbbell curl', sub: 'Biceps', icon: '💪', analyzer: 'reps', unilateral: true, options: ['arm'],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Curl up', 'Squeeze', 'Lower'],
     signal: elbowAng, signalName: 'elbow angle', restHigh: true, minRangeDeg: 30,
     required: s => sideReq(s),
     noRepTip: 'Film side-on so the working elbow bends clearly in view, and include several full reps.',
-    film: { angle: 'Side-on (90°) to the working arm, camera at chest height.', distance: '2–3 m away; whole upper body and hips in frame, with margin above your hands.', fps: '30 fps is fine.',
-      tips: ['Stand still between reps for a second at the start.', 'For alternating or double curls, the arm facing the camera is analysed (or pick it under "Working arm").', 'Fitted, contrasting clothing helps tracking.'] },
-    extraMetrics(ctx, rep) { const w = wristPath(ctx, rep, ctx.side); return { extraRows: [['Wrist travel (lift)', `${r0(w.dist)} cm`], ['Peak wrist speed', `${r0(w.peak)} cm/s`]] }; },
+    film: { angle: 'Side-on (90°) to the working arm, camera at chest height.', distance: '2–3 m away; whole upper body and hips in frame, with space above your hands.', fps: '30 fps is fine.',
+      tips: ['Stand still for a second before the first rep.', 'For alternating or two-arm curls, the arm facing the camera is checked (or pick it under "Working arm").', 'Fitted clothes that contrast with the background help tracking.'] },
     checks: [
-      { id: 'rom', label: 'Range of motion', weight: 25, rule: 'Elbow angle (180° = straight): bottom ≥ 150° and top ≤ 60° = pass; ≥ 140° and ≤ 75° = warn; else fail.',
+      { id: 'rom', label: 'Full range', weight: 25, rule: 'Elbow angle (180° = straight arm): straighten to 150° or more at the bottom and curl to 60° or less at the top = Pass; 140° and 75° = Warning; less = Miss.',
         measure(ctx, rep) {
           const ext = rep.sigMax, flex = rep.sigMin;
           const st = ext >= 150 && flex <= 60 ? 'pass' : ext >= 140 && flex <= 75 ? 'warn' : 'fail';
-          return { status: st, value: `${r0(flex)}° → ${r0(ext)}°`,
-            fix: ext < 150 ? `Straighten your arm at the bottom: you stopped at ${r0(ext)}°, aim for 155°+ before the next rep.` : `Curl all the way up: your elbow only closed to ${r0(flex)}°, aim for under 60°.`,
-            drill: 'Do the next set 10–20% lighter and pause 1 s at full stretch at the bottom of every rep.' };
+          return { status: st, value: `${r0(flex)}°–${r0(ext)}°`,
+            fix: ext < 150 ? 'Let your {ARM} straighten fully at the bottom of every rep before curling again.' : 'Curl all the way up until your forearm is nearly upright.',
+            drill: 'Do the next set 10–20% lighter and pause for 1 second with your arm straight at the bottom.' };
         } },
-      { id: 'tempo', label: 'Tempo (lowering)', weight: 20, rule: 'Lowering phase: ≥ 1.5 s = pass; 1.0–1.5 s = warn; < 1.0 s = fail.', measure: tempoCheck(1.5, 1.0, '1.5–2s') },
-      { id: 'elbow', label: 'Elbow drift', weight: 20, rule: 'Upper arm swing relative to the torso during the rep: ≤ 15° = pass; 15–25° = warn; > 25° = fail.',
+      { id: 'tempo', label: 'Slow lowering', weight: 20, rule: 'Time to lower the weight: 1.5 s or more = Pass; 1.0–1.5 s = Warning; under 1.0 s = Miss. Lowering slowly keeps the muscle working.', measure: tempoCheck(1.5, 1.0, '1.5–2 s') },
+      { id: 'elbow', label: 'Elbow stays by your side', weight: 20, rule: 'How far your upper arm swings forward during the rep: 15° or less = Pass; 15–25° = Warning; more = Miss.',
         measure(ctx, rep) {
           const a = ctx.S('flex' + ctx.side, f => shoulderFlex(f, ctx.side), 0.08);
           const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
-          return { status: gradeLow(rg, 15, 25), value: `${r0(rg)}° upper-arm swing`,
-            fix: `Pin your elbow to your side: it swung forward ${r0(rg)}°. Keep it under 15°.`, drill: 'Wall curls: back and elbows against a wall so the elbows can\'t travel. 2 × 10.' };
+          return { status: gradeLow(rg, 15, 25), value: `${r0(rg)}°`,
+            fix: 'Keep your {SIDE} elbow pinned to your side. Only your forearm should move.', drill: 'Wall curls: stand with your back and elbows against a wall so the elbows can\'t move. 2 sets of 10.' };
         } },
-      { id: 'swing', label: 'Torso swing', weight: 20, rule: 'Torso lean change during the rep: ≤ 6° = pass; 6–12° = warn; > 12° = fail.',
+      { id: 'swing', label: 'No body swing', weight: 20, rule: 'How much your upper body rocks back and forth during the rep: 6° or less = Pass; 6–12° = Warning; more = Miss.',
         measure(ctx, rep) {
           const a = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.08);
           const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
-          return { status: gradeLow(rg, 6, 12), value: `${r0(rg)}° torso rock`,
-            fix: `Stop swinging: your torso rocked ${r0(rg)}°. Brace your core or go lighter; aim for under 6°.`, drill: 'Seated or wall-supported curls for one set to feel a still torso.' };
+          return { status: gradeLow(rg, 6, 12), value: `${r0(rg)}°`,
+            fix: 'Stand still and tighten your stomach. If you have to swing, the weight is too heavy.', drill: 'Do one set seated or with your back against a wall to feel a still body.' };
         } },
-      { id: 'shrug', label: 'Shoulder rise', weight: 15, rule: 'Ear-to-shoulder distance shrinking during the rep (shrugging): ≤ 10% = pass; 10–18% = warn; > 18% = fail.',
+      { id: 'shrug', label: 'Shoulder stays down', weight: 15, rule: 'How much your shoulder rises toward your ear (shrugging): 10% or less = Pass; 10–18% = Warning; more = Miss.',
         measure(ctx, rep) {
           const S = SIDE[ctx.side];
           const a = ctx.S('earSh' + ctx.side, f => need(f, [S.EAR, S.SH]) ? len(sub(Wd(f, S.EAR), Wd(f, S.SH))) : NaN, 0.08);
           const base = a[rep.start], mn = minOf(a, rep.start, rep.end); if (!isNum(base) || !isNum(mn) || !base) return NA();
           const pc = (base - mn) / base * 100;
-          return { status: gradeLow(pc, 10, 18), value: `${r0(pc)}% shrug`,
-            fix: `Keep your shoulder down: it rose toward your ear by ${r0(pc)}%. Think "long neck" and lead with the hand, not the shoulder.`, drill: 'Before each rep, pull your shoulder blades down and back and keep them there.' };
+          return { status: gradeLow(pc, 10, 18), value: `${r0(pc)}%`,
+            fix: 'Keep your {SIDE} shoulder down and relaxed. Think "long neck" and lift with your hand, not your shoulder.', drill: 'Before each rep, pull your shoulder blades down and back, and keep them there.' };
         } }
     ]
   },
   {
-    id: 'row', group: 'gym', name: 'Dumbbell row', icon: '🏋️', analyzer: 'reps', unilateral: true, options: ['arm'],
-    fps: { choices: [15, 20, 30], def: 20 },
+    id: 'triceps', group: 'gym', name: 'Overhead triceps extension', sub: 'Triceps, dumbbell', icon: '💪', analyzer: 'reps', unilateral: true, options: ['arm'],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Straighten', 'Squeeze', 'Lower'],
+    signal: elbowAng, signalName: 'elbow angle', restHigh: false, minRangeDeg: 30,
+    required: s => sideReq(s),
+    noRepTip: 'Film side-on with your arm and the dumbbell above your head fully in frame.',
+    film: { angle: 'Side-on (90°), camera at head height, on the side of the working arm (or either side for a two-hand dumbbell).', distance: '2–3 m away; leave space above the dumbbell at full stretch.', fps: '30 fps is fine.',
+      tips: ['Seated on a bench with back support or standing both work.', 'Keep the dumbbell in frame at the top.'] },
+    checks: [
+      { id: 'rom', label: 'Full range', weight: 25, rule: 'Elbow angle (180° = straight arm): straighten to 155° or more at the top and lower until the elbow is 70° or less = Pass; 145° and 85° = Warning; less = Miss.',
+        measure(ctx, rep) {
+          const top = rep.sigMax, bot = rep.sigMin;
+          const st = top >= 155 && bot <= 70 ? 'pass' : top >= 145 && bot <= 85 ? 'warn' : 'fail';
+          return { status: st, value: `${r0(bot)}°–${r0(top)}°`,
+            fix: top < 155 ? 'Straighten your {ARM} fully at the top and squeeze the back of your arm.' : 'Lower the dumbbell further behind your head, until your elbow is well bent.',
+            drill: 'Use a lighter dumbbell for one set and pause for 1 second at the bottom stretch.' };
+        } },
+      { id: 'tempo', label: 'Slow lowering', weight: 20, rule: 'Time to lower the weight behind your head: 1.5 s or more = Pass; 1.0–1.5 s = Warning; under 1.0 s = Miss.', measure: tempoCheck(1.5, 1.0, '1.5–2 s') },
+      { id: 'still', label: 'Elbow stays pointing up', weight: 25, rule: 'How much your upper arm moves during the rep (only the forearm should move): 12° or less = Pass; 12–20° = Warning; more = Miss.',
+        measure(ctx, rep) {
+          const a = ctx.S('flex' + ctx.side, f => shoulderFlex(f, ctx.side), 0.08);
+          const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
+          return { status: gradeLow(rg, 12, 20), value: `${r0(rg)}°`,
+            fix: 'Keep your {SIDE} elbow pointing at the ceiling and still. Only your forearm moves.', drill: 'Do one set with your free hand holding the working elbow in place.' };
+        } },
+      { id: 'high', label: 'Elbow up by your head', weight: 15, rule: 'Upper arm close to vertical, next to your head: 150° or more from your body line = Pass; 135–150° = Warning; lower = Miss (elbow drifting forward).',
+        measure(ctx, rep) {
+          const a = ctx.S('flex' + ctx.side, f => shoulderFlex(f, ctx.side), 0.08);
+          const m = median(a, rep.start, rep.end); if (!isNum(m)) return NA();
+          return { status: gradeHigh(m, 150, 135), value: `${r0(m)}°`,
+            fix: 'Lift your {SIDE} elbow higher so your upper arm is close to your ear.', drill: 'Practise the start position in a mirror: arm straight up, then bend only at the elbow.' };
+        } },
+      { id: 'arch', label: 'No back arch', weight: 15, rule: 'How much your upper body tips back during the rep: 6° or less = Pass; 6–12° = Warning; more = Miss.',
+        measure(ctx, rep) {
+          const a = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.08);
+          const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
+          return { status: gradeLow(rg, 6, 12), value: `${r0(rg)}°`,
+            fix: 'Keep your ribs down and your stomach tight so your back doesn\'t arch.', drill: 'Do the next set seated with your back against the bench.' };
+        } }
+    ]
+  },
+  {
+    id: 'row', group: 'gym', name: 'Dumbbell row', sub: 'Back', icon: '🏋️', analyzer: 'reps', unilateral: true, options: ['arm'],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Pull', 'Squeeze', 'Lower'],
     signal: elbowAng, signalName: 'elbow angle', restHigh: true, minRangeDeg: 30,
     required: s => s === 'B' ? sideReq(s) : [SIDE[s].SH, SIDE[s].EL, SIDE[s].WR, SIDE[s].HIP, 11, 12, 23, 24],
-    noRepTip: 'Film side-on so the rowing elbow is clearly visible, with your whole torso in frame.',
-    film: { angle: 'Side-on (90°), on the side of the rowing arm, camera at bench/hip height.', distance: '2–3 m away; head to knees in frame.', fps: '30 fps is fine.',
+    noRepTip: 'Film side-on so the rowing elbow is clearly visible, with your whole upper body in frame.',
+    film: { angle: 'Side-on (90°), on the side of the rowing arm, camera at bench height.', distance: '2–3 m away; head to knees in frame.', fps: '30 fps is fine.',
       tips: ['Keep the bench parallel to the camera.', 'Pick the working arm if auto-detect chooses wrong.'] },
-    extraMetrics(ctx, rep) { const w = wristPath(ctx, rep, ctx.side); return { extraRows: [['Dumbbell (wrist) travel', `${r0(w.dist)} cm`], ['Peak wrist speed', `${r0(w.peak)} cm/s`]] }; },
     checks: [
-      { id: 'rom', label: 'Range of motion', weight: 25, rule: 'Top: upper arm within 40° of your torso line (pass) or 55° (warn). Bottom: elbow ≥ 145° (full stretch), else at most warn.',
+      { id: 'rom', label: 'Full pull and stretch', weight: 25, rule: 'At the top, your upper arm should come back in line with your body (within 40° = Pass, 55° = Warning). At the bottom, let the arm hang nearly straight (elbow 145°+), or it is at most a Warning.',
         measure(ctx, rep) {
           const a = ctx.S('flex' + ctx.side, f => shoulderFlex(f, ctx.side), 0.08);
           const top = minOf(a, rep.topIn, rep.topOut); if (!isNum(top)) return NA();
           let st = gradeLow(top, 40, 55);
           if (rep.sigMax < 145 && st === 'pass') st = 'warn';
-          return { status: st, value: `upper arm ${r0(top)}° from torso at top; elbow ${r0(rep.sigMax)}° at bottom`,
-            fix: top > 40 ? `Pull higher: drive your elbow back toward your hip. Your upper arm stopped ${r0(top)}° from your torso line; get it in line (under 40°).` : `Let the arm hang fully at the bottom: elbow only reached ${r0(rep.sigMax)}°, aim for 150°+.`,
-            drill: 'Elbow-to-pocket cue: imagine putting your elbow in your back pocket on every rep.' };
+          return { status: st, value: `${r0(top)}° / ${r0(rep.sigMax)}°`,
+            fix: top > 40 ? 'Pull your {SIDE} elbow back toward your hip, as if putting it in your back pocket.' : 'Let your {ARM} hang all the way down between reps for a full stretch.',
+            drill: 'Elbow-to-pocket: think "elbow to back pocket" on every rep, 10% lighter for one set.' };
         } },
-      { id: 'tempo', label: 'Tempo (lowering)', weight: 20, rule: 'Lowering phase: ≥ 1.2 s = pass; 0.8–1.2 s = warn; < 0.8 s = fail.', measure: tempoCheck(1.2, 0.8, '1.5s') },
-      { id: 'squeeze', label: 'Squeeze at top', weight: 15, rule: 'Time held in the top 12% of the movement: ≥ 0.3 s = pass; 0.15–0.3 s = warn; < 0.15 s = fail.',
-        measure(ctx, rep) { return { status: gradeHigh(rep.hold, 0.3, 0.15), value: `${f1(rep.hold)}s hold`,
-          fix: `Pause at the top: you held ${f1(rep.hold)}s. Squeeze your shoulder blade for a full second.`, drill: '1-second pause rows: say "squeeze" out loud at the top of every rep.' }; } },
-      { id: 'torso', label: 'Torso stability', weight: 20, rule: 'Torso angle change during the rep: ≤ 8° = pass; 8–15° = warn; > 15° = fail.',
+      { id: 'tempo', label: 'Slow lowering', weight: 20, rule: 'Time to lower the weight: 1.2 s or more = Pass; 0.8–1.2 s = Warning; under 0.8 s = Miss.', measure: tempoCheck(1.2, 0.8, '1.5 s') },
+      { id: 'squeeze', label: 'Squeeze at the top', weight: 15, rule: 'Time you hold the top position: 0.3 s or more = Pass; 0.15–0.3 s = Warning; less = Miss.',
+        measure(ctx, rep) { return { status: gradeHigh(rep.hold, 0.3, 0.15), value: `${f1(rep.hold)}s`,
+          fix: 'Pause at the top for a second and squeeze your shoulder blade toward your spine.', drill: 'Say "squeeze" out loud at the top of every rep.' }; } },
+      { id: 'torso', label: 'Back stays still', weight: 20, rule: 'How much your upper body moves during the rep: 8° or less = Pass; 8–15° = Warning; more = Miss.',
         measure(ctx, rep) {
           const a = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.08);
           const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
-          return { status: gradeLow(rg, 8, 15), value: `${r0(rg)}° torso movement`,
-            fix: `Keep your back still: your torso moved ${r0(rg)}°. Brace on the bench and lighten the weight if you have to jerk it.`, drill: 'Chest-supported row (incline bench) for one set to feel a still torso.' };
+          return { status: gradeLow(rg, 8, 15), value: `${r0(rg)}°`,
+            fix: 'Keep your back flat and still. Brace your free hand on the bench and use a lighter weight if you have to jerk it.', drill: 'Do one set chest-down on an incline bench to feel a still back.' };
         } },
-      { id: 'twist', label: 'Torso rotation', weight: 20, rule: 'Change in angle between shoulder line and hip line (twisting open): ≤ 12° = pass; 12–22° = warn; > 22° = fail.',
+      { id: 'twist', label: 'No twisting', weight: 20, rule: 'How much your shoulders twist compared with your hips during the rep: 12° or less = Pass; 12–22° = Warning; more = Miss.',
         measure(ctx, rep) {
           const a = ctx.S('twist', f => need(f, [11, 12, 23, 24]) ? angBetween(sub(Wd(f, 12), Wd(f, 11)), sub(Wd(f, 24), Wd(f, 23))) : NaN, 0.08);
           const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
-          return { status: gradeLow(rg, 12, 22), value: `${r0(rg)}° twist`,
-            fix: `Don't twist open: your shoulders rotated ${r0(rg)}° relative to your hips. Keep both shoulders square to the floor.`, drill: 'Place a light object on your back; row without letting it slide.' };
+          return { status: gradeLow(rg, 12, 22), value: `${r0(rg)}°`,
+            fix: 'Keep both shoulders level and facing the floor. Don\'t rotate your chest open to lift the weight.', drill: 'Balance a light object on your back and row without letting it slide.' };
         } }
     ]
   },
   {
-    id: 'pullup', group: 'gym', name: 'Pull-up', icon: '🧗', analyzer: 'reps', unilateral: false, options: [],
-    fps: { choices: [15, 20, 30], def: 20 },
-    signal: (f) => { const a = [elbowAng(f, 'L'), elbowAng(f, 'R')].filter(isNum); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; },
-    signalName: 'elbow angle', restHigh: true, minRangeDeg: 40,
+    id: 'press', group: 'gym', name: 'Shoulder press', sub: 'Shoulders, dumbbells', icon: '🙌', analyzer: 'reps', unilateral: false, options: [],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Press', 'Lockout', 'Lower'],
+    signal: f => { const a = [elbowAng(f, 'L'), elbowAng(f, 'R')].filter(isNum); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN; },
+    signalName: 'elbow angle', restHigh: false, minRangeDeg: 40,
     required: () => [0, 11, 12, 13, 14, 15, 16, 23, 24],
-    noRepTip: 'Film from the front or back so both arms are visible, with the bar and your feet in frame.',
-    film: { angle: 'Front or back (both arms visible), camera at chest height of the hanging position.', distance: '2.5–3.5 m away; bar, hands and feet in frame.', fps: '30 fps is fine.',
-      tips: ['Start from a dead hang.', 'Make sure your hands on the bar stay in frame at the top.'] },
-    extraMetrics(ctx, rep) {
-      const sy = ctx.S('shY', f => need(f, [11, 12]) ? mid(P(f, 11), P(f, 12)).y : NaN, 0.05);
-      const travel = (sy[rep.start] - minOf(sy, rep.start, rep.end)) / ctx.pxPerCm;
-      return { extraRows: [['Body travel (shoulders)', `${r0(travel)} cm`], ['Avg rise speed', `${r0(travel / rep.lift)} cm/s`]] };
-    },
+    noRepTip: 'Film from the front so both arms are visible, with the dumbbells in frame at the top.',
+    film: { angle: 'From the front (both arms visible), camera at chest height. A side view also works but can\'t compare your arms.', distance: '2–3 m away; leave space above the dumbbells at the top.', fps: '30 fps is fine.',
+      tips: ['Seated or standing both work.', 'Start with the dumbbells at shoulder height.'] },
     checks: [
-      { id: 'chin', label: 'Chin over bar', weight: 25, rule: 'Nose height above your hands at the top (≈ bar): ≥ 9 cm = pass (chin clears); 3–9 cm = warn; < 3 cm = fail. Approximate (height calibration).',
+      { id: 'rom', label: 'Full range', weight: 25, rule: 'Elbow angle (180° = straight arm): straighten to 160° or more at the top and lower until the elbows reach 100° or less (hands about shoulder height) = Pass; 150° and 115° = Warning; less = Miss.',
         measure(ctx, rep) {
-          const m = ctx.S('noseOverWr', f => need(f, [0, 15, 16]) ? (mid(P(f, 15), P(f, 16)).y - P(f, 0).y) : NaN, 0.05);
-          const best = maxOf(m, rep.topIn, rep.topOut) / ctx.pxPerCm; if (!isNum(best)) return NA();
-          return { status: gradeHigh(best, 9, 3), value: `nose ${sgn(best)} cm vs hands`,
-            fix: `Pull higher: your nose only got ${r0(best)} cm above your hands. Drive elbows down to your ribs until your chin clears the bar.`, drill: 'Negatives: jump to chin-over-bar and lower in 4 s. 3 × 5.' };
+          const top = rep.sigMax, bot = rep.sigMin;
+          const st = top >= 160 && bot <= 100 ? 'pass' : top >= 150 && bot <= 115 ? 'warn' : 'fail';
+          return { status: st, value: `${r0(bot)}°–${r0(top)}°`,
+            fix: top < 160 ? 'Press all the way up until both arms are straight above your shoulders.' : 'Lower the dumbbells all the way to shoulder height before pressing again.',
+            drill: 'Do one set 10–20% lighter with a 1-second pause at shoulder height.' };
         } },
-      { id: 'hang', label: 'Full hang', weight: 20, rule: 'Elbow angle at the bottom: ≥ 155° = pass; 140–155° = warn; < 140° = fail.',
-        measure(ctx, rep) { return { status: gradeHigh(rep.sigMax, 155, 140), value: `${r0(rep.sigMax)}° at bottom`,
-          fix: `Go all the way down: your elbows only opened to ${r0(rep.sigMax)}°. Straighten to a dead hang each rep.`, drill: 'Pause 1 s in a dead hang between reps.' }; } },
-      { id: 'kip', label: 'Swing / kipping', weight: 20, rule: 'Hip sideways/forward travel during the rep ≤ 10 cm = pass; 10–20 cm = warn; > 20 cm = fail. Knee drive (hip angle < 130°) caps at warn.',
+      { id: 'tempo', label: 'Slow lowering', weight: 20, rule: 'Time to lower the dumbbells: 1.5 s or more = Pass; 1.0–1.5 s = Warning; under 1.0 s = Miss.', measure: tempoCheck(1.5, 1.0, '1.5–2 s') },
+      { id: 'arch', label: 'No leaning back', weight: 20, rule: 'How much your upper body tips back during the rep: 8° or less = Pass; 8–15° = Warning; more = Miss. Leaning back turns it into a chest press and strains the lower back.',
         measure(ctx, rep) {
-          const hx = ctx.S('hipX', f => need(f, [23, 24]) ? mid(P(f, 23), P(f, 24)).x : NaN, 0.08);
-          const sw = rangeOf(hx, rep.start, rep.end) / ctx.pxPerCm; if (!isNum(sw)) return NA();
-          const hipA = ctx.S('hipAng', f => { const a = []; for (const s of ['L', 'R']) { const S = SIDE[s]; if (need(f, [S.SH, S.HIP, S.KNEE])) a.push(angle3(Wd(f, S.SH), Wd(f, S.HIP), Wd(f, S.KNEE))); } return a.length ? Math.min(...a) : NaN; }, 0.08);
-          const ha = minOf(hipA, rep.start, rep.end);
-          let st = gradeLow(sw, 10, 20); if (st === 'pass' && isNum(ha) && ha < 130) st = 'warn';
-          return { status: st, value: `${r0(sw)} cm swing${isNum(ha) ? `, hip angle min ${r0(ha)}°` : ''}`,
-            fix: `Control the swing: your hips travelled ${r0(sw)} cm. Squeeze glutes, keep legs slightly forward and still.`, drill: 'Hollow-body hangs: 3 × 20 s.' };
+          const a = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.08);
+          const rg = rangeOf(a, rep.start, rep.end); if (!isNum(rg)) return NA();
+          return { status: gradeLow(rg, 8, 15), value: `${r0(rg)}°`,
+            fix: 'Keep your ribs down and stomach tight so you don\'t lean back as you press.', drill: 'Do one set seated with your back flat against an upright bench.' };
         } },
-      { id: 'tempo', label: 'Tempo (lowering)', weight: 20, rule: 'Lowering phase: ≥ 1.2 s = pass; 0.7–1.2 s = warn; < 0.7 s = fail.', measure: tempoCheck(1.2, 0.7, '1.5–2s') },
-      { id: 'sym', label: 'Left/right symmetry', weight: 15, rule: 'Largest left vs right elbow-angle difference during the rep: ≤ 15° = pass; 15–25° = warn; > 25° = fail. Needs a front/back view (N/A from the side).',
+      { id: 'wrist', label: 'Wrists over elbows', weight: 20, rule: 'Forearms close to upright through the rep: tilted 20° or less from vertical = Pass; 20–35° = Warning; more = Miss.',
+        measure(ctx, rep) {
+          const a = ctx.S('foreTilt', f => { const v = []; for (const s of ['L', 'R']) { const S = SIDE[s]; if (need(f, [S.EL, S.WR], 0.4)) v.push(angBetween(sub(Wd(f, S.WR), Wd(f, S.EL)), UP)); } return v.length ? Math.max(...v) : NaN; }, 0.08);
+          const m = median(a, rep.start, rep.end); if (!isNum(m)) return NA();
+          return { status: gradeLow(m, 20, 35), value: `${r0(m)}°`,
+            fix: 'Keep your hands stacked straight above your elbows, so your forearms point up.', drill: 'Press in front of a mirror and check your forearms stay vertical.' };
+        } },
+      { id: 'even', label: 'Both arms even', weight: 15, rule: 'Biggest difference between your left and right elbow angles during the rep: 15° or less = Pass; 15–25° = Warning; more = Miss. Needs a front view.',
         measure(ctx, rep) {
           const vL = mean(series(ctx.frames, f => vis(f, 13)), rep.start, rep.end), vR = mean(series(ctx.frames, f => vis(f, 14)), rep.start, rep.end);
-          if (!(vL > 0.6 && vR > 0.6)) return NA('Both arms need to be visible (film from front or back).');
+          if (!(vL > 0.6 && vR > 0.6)) return NA('Both arms need to be visible (film from the front).');
           const d = ctx.S('elbDiff', f => Math.abs(elbowAng(f, 'L') - elbowAng(f, 'R')), 0.08);
           const mx = maxOf(d, rep.start, rep.end); if (!isNum(mx)) return NA();
-          return { status: gradeLow(mx, 15, 25), value: `${r0(mx)}° max difference`,
-            fix: `Pull evenly: one arm was ${r0(mx)}° more bent than the other. Slow down and lead with both elbows together.`, drill: 'Slow 3-second pulls watching both hands stay level.' };
+          return { status: gradeLow(mx, 15, 25), value: `${r0(mx)}°`,
+            fix: 'Press both arms up together at the same speed.', drill: 'Slow 3-second presses watching both hands stay level in a mirror.' };
+        } }
+    ]
+  },
+  {
+    id: 'bench', group: 'gym', name: 'Chest press', sub: 'Chest, dumbbells on a bench', icon: '🛋️', analyzer: 'reps', unilateral: false, options: [],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Lower', 'Pause', 'Press'], eccentric: 'lift',
+    signal: f => { const a = [elbowAng(f, 'L'), elbowAng(f, 'R')].filter(isNum); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN; },
+    signalName: 'elbow angle', restHigh: true, minRangeDeg: 35,
+    required: () => [11, 12, 13, 14, 15, 16, 23, 24],
+    noRepTip: 'Film side-on at bench height, with your arms and the dumbbells in frame at the top.',
+    film: { angle: 'Side-on (90°) to the bench, camera at bench height.', distance: '2–3 m away; head to hips and the dumbbells at the top in frame.', fps: '30 fps is fine.',
+      tips: ['Start with your arms straight above your chest.', 'A flat bench is assumed; incline works but compare like with like.'] },
+    checks: [
+      { id: 'depth', label: 'Full depth', weight: 25, rule: 'Elbow angle (180° = straight arm): lower until the elbows are 90° or less (upper arms about level with your body) and press back to 160°+ = Pass; 105° and 150° = Warning; less = Miss.',
+        measure(ctx, rep) {
+          const bot = rep.sigMin, top = rep.sigMax;
+          const st = bot <= 90 && top >= 160 ? 'pass' : bot <= 105 && top >= 150 ? 'warn' : 'fail';
+          return { status: st, value: `${r0(bot)}°–${r0(top)}°`,
+            fix: bot > 90 ? 'Lower the dumbbells further, until your elbows are a little below the bench line.' : 'Press all the way up until your arms are straight.',
+            drill: 'Do one set 10–20% lighter and touch the dumbbells lightly to the sides of your chest.' };
+        } },
+      { id: 'tempo', label: 'Slow lowering', weight: 20, rule: 'Time to lower the dumbbells: 1.5 s or more = Pass; 1.0–1.5 s = Warning; under 1.0 s = Miss.', measure: tempoCheck(1.5, 1.0, '1.5–2 s') },
+      { id: 'pause', label: 'Control at the bottom', weight: 15, rule: 'Time you stay at the bottom before pressing: 0.2 s or more = Pass; 0.1–0.2 s = Warning; less = Miss (bouncing).',
+        measure(ctx, rep) { return { status: gradeHigh(rep.hold, 0.2, 0.1), value: `${f1(rep.hold)}s`,
+          fix: 'Pause briefly at the bottom instead of bouncing the weight up.', drill: 'Count "one" at the bottom of every rep before you press.' }; } },
+      { id: 'flare', label: 'Elbows tucked (not flared)', weight: 20, rule: 'Angle between your upper arms and your body at the bottom: 75° or less = Pass (about 45–70° is ideal); 75–85° = Warning; wider = Miss (elbows straight out to the sides). Uses the model\'s depth guess, so it is approximate.',
+        measure(ctx, rep) {
+          const a = ctx.S('abd', f => { const v = []; for (const s of ['L', 'R']) { const S = SIDE[s]; if (need(f, [S.SH, S.EL, S.HIP], 0.4)) v.push(angBetween(sub(Wd(f, S.HIP), Wd(f, S.SH)), sub(Wd(f, S.EL), Wd(f, S.SH)))); } return v.length ? Math.max(...v) : NaN; }, 0.08);
+          const m = maxOf(a, rep.topIn, rep.topOut); if (!isNum(m)) return NA();
+          return { status: gradeLow(m, 75, 85), value: `${r0(m)}°`,
+            fix: 'Tuck your elbows in a little, so your arms make an arrow shape with your body, not a T.', drill: 'Do one set thinking "elbows toward your hips" on the way down.' };
+        } },
+      { id: 'even', label: 'Both arms even', weight: 20, rule: 'Biggest difference between your left and right elbow angles during the rep: 15° or less = Pass; 15–25° = Warning; more = Miss. If the far arm is hidden, this shows "Not visible".',
+        measure(ctx, rep) {
+          const vL = mean(series(ctx.frames, f => vis(f, 13)), rep.start, rep.end), vR = mean(series(ctx.frames, f => vis(f, 14)), rep.start, rep.end);
+          if (!(vL > 0.6 && vR > 0.6)) return NA('Your far arm is hidden from this angle.');
+          const d = ctx.S('elbDiff', f => Math.abs(elbowAng(f, 'L') - elbowAng(f, 'R')), 0.08);
+          const mx = maxOf(d, rep.start, rep.end); if (!isNum(mx)) return NA();
+          return { status: gradeLow(mx, 15, 25), value: `${r0(mx)}°`,
+            fix: 'Lower and press both dumbbells together at the same speed.', drill: 'Slow 3-second reps, watching both dumbbells stay level.' };
+        } }
+    ]
+  },
+  {
+    id: 'squat', group: 'gym', name: 'Squat', sub: 'Legs, bodyweight or weighted', icon: '🦵', analyzer: 'reps', unilateral: false, options: [],
+    fps: { choices: [15, 20, 30], def: 20 }, phaseNames: ['Down', 'Bottom', 'Up'], eccentric: 'lift',
+    signal: f => { const a = []; for (const s of ['L', 'R']) { const S = SIDE[s]; if (need(f, [S.HIP, S.KNEE, S.ANK])) a.push(angle3(Wd(f, S.HIP), Wd(f, S.KNEE), Wd(f, S.ANK))); } return a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN; },
+    signalName: 'knee angle', restHigh: true, minRangeDeg: 35,
+    required: () => [11, 12, 23, 24, 25, 26, 27, 28],
+    noRepTip: 'Film from the side with your whole body, feet included, in frame.',
+    film: { angle: 'Side-on (90°) at hip height for depth, back angle and heels. A front view also checks whether your knees cave in.', distance: '3–4 m away; head to feet in frame with margin.', fps: '30 fps is fine.',
+      tips: ['Shoes off or flat shoes make heel lift easier to see.', 'Stand still for a second before the first rep.'] },
+    checks: [
+      { id: 'depth', label: 'Depth', weight: 25, rule: 'How low your hips go compared with your knees (seen from the side): hip crease level with or below the knee (thighs parallel) = Pass; within a quarter of a thigh length above it = Warning; higher = Miss (half squat).',
+        measure(ctx, rep) {
+          const a = ctx.S('hipBelowKnee', f => { const v = []; for (const s of ['L', 'R']) { const S = SIDE[s]; if (need(f, [S.HIP, S.KNEE], 0.4)) { const th = len2(sub(P(f, S.HIP), P(f, S.KNEE))); if (th > 0) v.push((P(f, S.HIP).y - P(f, S.KNEE).y) / th); } } return v.length ? Math.max(...v) : NaN; }, 0.05);
+          const m = maxOf(a, rep.start, rep.end); if (!isNum(m)) return NA();
+          return { status: m >= -0.05 ? 'pass' : m >= -0.25 ? 'warn' : 'fail', value: m >= -0.05 ? 'parallel or below' : 'above parallel',
+            fix: 'Sit lower, until your thighs are level with the floor, while keeping your heels down.', drill: 'Box squats: squat down to a low bench or box, touch it lightly, and stand up. 3 sets of 8.' };
+        } },
+      { id: 'tempo', label: 'Controlled descent', weight: 20, rule: 'Time going down: 1.5 s or more = Pass; 1.0–1.5 s = Warning; under 1.0 s = Miss (dropping).', measure: tempoCheck(1.5, 1.0, '1.5–2 s') },
+      { id: 'chest', label: 'Chest up', weight: 20, rule: 'Forward lean of your upper body at the bottom: 45° or less from upright = Pass; 45–55° = Warning; more = Miss.',
+        measure(ctx, rep) {
+          const a = ctx.S('lean', f => need(f, [11, 12, 23, 24]) ? torsoLean(f) : NaN, 0.05);
+          const m = maxOf(a, rep.topIn, rep.topOut); if (!isNum(m)) return NA();
+          return { status: gradeLow(m, 45, 55), value: `${r0(m)}°`,
+            fix: 'Keep your chest up and look straight ahead as you go down.', drill: 'Goblet squats: hold a weight at your chest, which helps you stay upright. 3 sets of 8.' };
+        } },
+      { id: 'heels', label: 'Heels down', weight: 15, rule: 'How much your heels lift off the floor during the rep: 2 cm or less = Pass; 2–4 cm = Warning; more = Miss.',
+        measure(ctx, rep) {
+          const a = ctx.S('heelY', f => { const v = [29, 30].filter(i => vis(f, i) > 0.4).map(i => P(f, i).y); return v.length ? Math.max(...v) : NaN; }, 0.05);
+          const base = a[rep.start], hi = minOf(a, rep.start, rep.end); if (!isNum(base) || !isNum(hi)) return NA('Heels not visible.');
+          const lift = (base - hi) / ctx.pxPerCm;
+          return { status: gradeLow(lift, 2, 4), value: `${r0(lift)} cm`,
+            fix: 'Keep your weight over your whole foot so your heels stay on the floor.', drill: 'Wall-facing squats or a little ankle stretching before you train; elevate your heels slightly if your ankles are stiff.' };
+        } },
+      { id: 'knees', label: 'Knees track over toes', weight: 20, rule: 'Front view only: at the bottom, the gap between your knees should stay at least 90% of the gap between your ankles = Pass; 75–90% = Warning; less = Miss (knees caving in). Shows "Not visible" from the side.',
+        measure(ctx, rep) {
+          const f = ctx.frames[rep.peak]; if (!f || !need(f, [25, 26, 27, 28], 0.5)) return NA();
+          const ka = Math.abs(P(f, 25).x - P(f, 26).x), aa = Math.abs(P(f, 27).x - P(f, 28).x);
+          if (aa < 10 * ctx.pxPerCm) return NA('Your knees overlap from this angle. Film from the front to check this.');
+          const r = ka / aa;
+          return { status: gradeHigh(r, 0.9, 0.75), value: `${r0(r * 100)}%`,
+            fix: 'Push your knees out over your toes as you go down and come up.', drill: 'Squat with a light band just above your knees and push out against it. 2 sets of 10.' };
         } }
     ]
   },
@@ -1556,6 +1683,7 @@ const MODES = [
 for (const m of MODES) if (m.film === null) m.film = MODES.find(x => x.id === 'forehand').film;
 FC.MODES = MODES;
 const LEGACY = { backhand1: 'backhand', backhand2: 'backhand' };
+FC.REMOVED = { pullup: 'Pull-up' };
 FC.modeById = id => MODES.find(m => m.id === (LEGACY[id] || id));
 FC.ANALYZERS = { reps: analyzeReps, groundstroke: analyzeGroundstroke, serve: analyzeServe, footwork: analyzeFootwork };
 
