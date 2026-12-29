@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark">
 <!-- Privacy, enforced by the browser: the page may only connect to itself, the MediaPipe library on jsDelivr and
      the pose model on Google Cloud Storage. Video and frames have nowhere else to go. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@mediapipe/; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@mediapipe/; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/ https://api.github.com/gists https://api.github.com/gists/ https://gist.githubusercontent.com/; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>FormCheck · AI form trainer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d12'/%3E%3Cpath d='M20 46l10-14 8 6 10-18' stroke='%23c6ff3d' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
@@ -117,6 +117,7 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
 #s-technique .chips{position:sticky;top:58px;background:var(--bg);z-index:2}
 .seg.four button{font-size:13px;padding:0 3px}
 .months{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px;color:var(--tx2)}.months input{width:76px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 10px}h3.sec{margin:0 0 10px}
+input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;box-sizing:border-box}#syncCard h3{margin:0 0 6px}#syncCard .actions{flex-wrap:wrap}
 
 </style>
 </head>
@@ -276,13 +277,36 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
     <h1 class="title">Archive</h1>
     <div class="chips" id="archModes"></div>
     <div id="archList"></div>
+    <div class="card" id="syncCard">
+      <h3>☁️ Sync across devices</h3>
+      <p class="hint" id="syncStatus">Not connected. Sessions are saved only in this browser.</p>
+      <div id="syncOff">
+        <p class="hint">Keeps your sessions (scores, checks, fixes, titles and video file names, never video) in one secret gist on your GitHub, so every phone or browser you connect sees the same History and Archive.</p>
+        <details class="guide"><summary>How to get a token (once)</summary>
+          <ol class="hint">
+            <li>Sign in to GitHub and open <a class="ext" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=FormCheck%20sync" target="_blank" rel="noopener">New personal access token (classic)</a>. That link pre-fills the name "FormCheck sync" and ticks only <b>gist</b>.</li>
+            <li>Check that <b>gist</b> is the only box ticked, pick an expiration, and tap <b>Generate token</b>.</li>
+            <li>Copy the token (starts with ghp_). GitHub shows it only once.</li>
+            <li>Paste it below on each device you use, and keep it private like a password.</li>
+          </ol>
+          <p class="hint">The token can only read and write your gists, nothing else in your account. Revoke it any time on GitHub under Settings › Developer settings › Personal access tokens, and syncing stops.</p>
+        </details>
+        <label class="lbl mt" for="syncToken">GitHub token (gist only)</label>
+        <input id="syncToken" class="txt" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_…">
+        <div class="actions"><button class="btn big primary" id="btnSyncConnect" type="button">Connect and sync</button></div>
+      </div>
+      <div id="syncOn" class="hidden">
+        <div class="actions"><button class="btn big" id="btnSyncNow" type="button">🔄 Sync now</button><button class="btn big" id="btnSyncOff" type="button">Disconnect this browser</button></div>
+        <p class="hint">Disconnect removes the token from this browser only. Your sessions stay here, and the gist stays on GitHub (delete it at gist.github.com if you want it gone).</p>
+      </div>
+    </div>
     <div class="actions">
       <button class="btn big" id="btnExport" type="button">⬇️ Export backup (JSON)</button>
       <label class="btn big" for="fileImport">⬆️ Import backup</label>
       <input id="fileImport" type="file" accept="application/json,.json" class="visually-hidden">
       <button class="btn big danger" id="btnClearAll" type="button">Delete all sessions</button>
     </div>
-    <p class="hint center">Analyses are saved only in this browser. Videos are never stored: each session keeps the file name and date so you can find the clip in your gallery. Export a backup to keep them safe or move them to another phone or browser.</p>
+    <p class="hint center">Analyses are saved in this browser, and in your secret gist if you turn on sync. Videos are never stored: each session keeps the file name and date so you can find the clip in your gallery. Export a backup to keep them safe or move them to another phone or browser.</p>
   </section>
 
   <!-- ONE ARCHIVED SESSION -->
@@ -308,9 +332,10 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
     <h1 class="title">Privacy &amp; limits</h1>
     <div class="card prose">
       <h3>🔒 Your video never leaves this device</h3>
-      <p>Pose detection runs in your browser with Google MediaPipe. The app never sends video, frames or results anywhere: there's no server, no account and no analytics. A Content-Security-Policy in the page lets it connect only to itself, the MediaPipe library on jsDelivr and the model file on Google's storage, so even a bug couldn't upload your video elsewhere.</p>
+      <p>Pose detection runs in your browser with Google MediaPipe. The app never sends video or frames anywhere: there's no server of ours and no analytics. A Content-Security-Policy in the page lets it connect only to itself, the MediaPipe library on jsDelivr, the model file on Google's storage and, for sync, GitHub's gist API, so even a bug couldn't upload your video elsewhere.</p>
+      <p><b>Sync (off unless you connect it):</b> when you paste a GitHub token in Archive › Sync, your analysis results (titles, dates, modes, scores, check results, fixes and the video's file name) are copied to one secret gist on your own GitHub account. Video and frames never sync. A secret gist isn't listed or searchable, but it isn't encrypted, so anyone with its link can read it. The token is stored in this browser until you tap Disconnect.</p>
       <p>The only downloads are the pose library (from jsDelivr) and the model (from Google). Those servers see an ordinary download request from your device, never your video. After your first analysis (or tapping "Download for offline use" below) they're cached, and with the included <code>sw.js</code> the whole app then works offline.</p>
-      <p>Your archive (title, date, mode, scores, pass/warning/miss results, fixes, and the video's file name and date) is saved in this browser's localStorage only. Raw video is never stored.</p>
+      <p>Your archive (title, date, mode, scores, pass/warning/miss results, fixes, and the video's file name and date) is saved in this browser's localStorage, plus your secret gist if sync is on. Raw video is never stored.</p>
       <div class="kv"><span>Offline status</span><b id="offlineStatus">checking…</b></div>
       <div class="kv"><span>Pose model cache</span><b id="modelStatus">checking…</b></div>
       <div class="actions"><button class="btn" id="btnOffline" type="button">Download for offline use</button></div>
@@ -1776,7 +1801,7 @@ const MODEL_URL = {
 const MODEL_MB = { lite: 5.8, full: 9.4, heavy: 31 };
 const MODEL_CACHE = 'formcheck-models-v1';
 const MAX_SEC = 60;
-const LS_SET = 'formcheck.settings.v1', LS_HIST = 'formcheck.history.v1';
+const LS_SET = 'formcheck.settings.v1', LS_HIST = 'formcheck.history.v1', LS_SYNC = 'formcheck.sync.v1', LS_DEL = 'formcheck.deleted.v1';
 
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -2366,9 +2391,10 @@ window.addEventListener('resize', () => { if ($('#s-results').classList.contains
 /* ---------------- history (trends) + archive (saved analyses) ---------------- */
 function getHist() { const h = load(LS_HIST, []); return Array.isArray(h) ? h : []; }
 function saveHistory(entry) {
+  entry.updated = new Date().toISOString();
   const h = getHist(); const i = h.findIndex(x => x.id === entry.id);
   if (i >= 0) h[i] = entry; else h.push(entry);
-  save(LS_HIST, h);
+  save(LS_HIST, h); syncSoon();
 }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function entryTitle(e) { return e.title || `${e.modeName} · ${new Date(e.date).toLocaleDateString()}`; }
@@ -2454,19 +2480,19 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest && e.target.closest('g[data-open]'); if (o) openSession(o.dataset.open); } });
 $('#sessSave').addEventListener('click', () => {
   const h = getHist(); const e = h.find(x => x.id === openId); if (!e) return;
-  e.title = $('#sessTitle').value.trim().slice(0, 80); save(LS_HIST, h); toast('Title saved');
+  e.title = $('#sessTitle').value.trim().slice(0, 80); e.updated = new Date().toISOString(); save(LS_HIST, h); toast('Title saved'); syncSoon();
 });
 $('#sessLive').addEventListener('click', () => go('results'));
 $('#sessDel').addEventListener('click', ev => {
   const b = ev.currentTarget;
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete this session'; }, 3000); return; }
   delete b.dataset.armed; b.textContent = 'Delete this session';
-  save(LS_HIST, getHist().filter(x => x.id !== openId)); toast('Session deleted'); go('archive');
+  markDeleted([openId]); save(LS_HIST, getHist().filter(x => x.id !== openId)); toast('Session deleted'); go('archive'); syncSoon();
 });
 $('#btnClearAll').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete everything'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete all sessions'; }, 3500); return; }
-  localStorage.removeItem(LS_HIST); delete b.dataset.armed; b.textContent = 'Delete all sessions'; toast('All sessions deleted'); renderArchive();
+  markDeleted(getHist().map(x => x.id)); localStorage.removeItem(LS_HIST); syncSoon(); delete b.dataset.armed; b.textContent = 'Delete all sessions'; toast('All sessions deleted'); renderArchive();
 });
 $('#btnExport').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ app: 'FormCheck', version: FC.VERSION, exportedAt: new Date().toISOString(), sessions: getHist() }, null, 2)], { type: 'application/json' });
@@ -2480,8 +2506,101 @@ $('#fileImport').addEventListener('change', async e => {
     if (!Array.isArray(inc)) throw new Error('not a FormCheck export');
     const h = getHist(); const ids = new Set(h.map(x => x.id)); let added = 0;
     for (const s of inc) if (s && s.id && s.mode && s.date && !ids.has(s.id)) { h.push(s); ids.add(s.id); added++; }
-    save(LS_HIST, h); toast(`Imported ${added} session${added === 1 ? '' : 's'}`); renderArchive();
+    save(LS_HIST, h); toast(`Imported ${added} session${added === 1 ? '' : 's'}`); renderArchive(); syncSoon();
   } catch (err) { toast('Could not import: ' + err.message); }
+});
+
+
+/* ---------------- sync (optional): one secret GitHub gist holds the analysis results, never video ---------------- */
+const GIST_FILE = 'formcheck-sessions.json', GH = 'https://api.github.com/gists';
+function syncCfg() { return load(LS_SYNC, {}) || {}; }
+function markDeleted(ids) { const d = load(LS_DEL, {}) || {}; const now = new Date().toISOString(); for (const id of ids) if (id) d[id] = now; save(LS_DEL, d); }
+// merge two session lists + deletion records: union by id, newest edit wins, deleted ids stay deleted
+function mergeSessions(a, b, delA, delB) {
+  const del = Object.assign({}, delA || {}); for (const [k, v] of Object.entries(delB || {})) if (!del[k] || v > del[k]) del[k] = v;
+  const by = new Map();
+  for (const e of (a || []).concat(b || [])) {
+    if (!e || !e.id || !e.mode || !e.date) continue;
+    const cur = by.get(e.id); const t = x => x.updated || x.date;
+    if (!cur || t(e) > t(cur)) by.set(e.id, e);
+  }
+  const sessions = [...by.values()].filter(e => !(del[e.id] && del[e.id] >= (e.updated || e.date))).sort((x, y) => x.date.localeCompare(y.date));
+  return { sessions, deleted: del };
+}
+FC.mergeSessions = mergeSessions;
+async function gh(path, opt, token) {
+  const r = await fetch(GH + path, Object.assign({}, opt, { cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json'}, opt && opt.body ? { 'Content-Type': 'application/json' } : {}) }));
+  if (r.status === 401) throw new Error('GitHub rejected the token (expired or revoked). Make a new one and connect again.');
+  if (r.status === 403 || r.status === 404) { const j = await r.json().catch(() => ({})); throw new Error(/scope|permission|Resource not accessible/i.test(j.message || '') ? 'This token has no gist permission. Make a new one with only "gist" ticked.' : (r.status === 404 ? 'Sync gist not found.' : 'GitHub refused the request (' + (j.message || r.status) + ').')); }
+  if (!r.ok) throw new Error('GitHub error ' + r.status);
+  return r.status === 204 ? null : r.json();
+}
+async function findGist(token) {
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh(`?per_page=100&page=${page}`, { method: 'GET' }, token);
+    const hit = list.find(g => g.files && g.files[GIST_FILE]); if (hit) return hit.id;
+    if (list.length < 100) break;
+  }
+  return null;
+}
+async function readGist(token, id) {
+  const g = await gh('/' + encodeURIComponent(id), { method: 'GET' }, token);
+  const f = g.files && g.files[GIST_FILE]; if (!f) return { sessions: [], deleted: {} };
+  let text = f.content;
+  if (f.truncated && /^https:\/\/gist\.githubusercontent\.com\//.test(f.raw_url)) text = await fetch(f.raw_url, { cache: 'no-store' }).then(r => r.text());
+  try { const j = JSON.parse(text || '{}'); return { sessions: Array.isArray(j.sessions) ? j.sessions : [], deleted: j.deleted || {} }; } catch (e) { return { sessions: [], deleted: {} }; }
+}
+function gistBody(m) { return JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify({ app: 'FormCheck', note: 'Analysis results only. Video is never stored.', version: FC.VERSION, updated: new Date().toISOString(), sessions: m.sessions, deleted: m.deleted }) } } }); }
+let syncing = null, syncTimer = null;
+function syncSoon() { if (!syncCfg().token) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(true), 1200); }
+async function syncNow(quiet) {
+  const cfg = syncCfg(); if (!cfg.token) return;
+  if (syncing) return syncing;
+  if (!navigator.onLine) { setSyncStatus('Offline: will sync next time you open the app online.'); return; }
+  setSyncStatus('Syncing…');
+  syncing = (async () => {
+    try {
+      let id = cfg.gistId;
+      let remote = { sessions: [], deleted: {} };
+      if (id) { try { remote = await readGist(cfg.token, id); } catch (e) { if (/not found/.test(e.message)) id = null; else throw e; } }
+      if (!id) { id = await findGist(cfg.token); if (id) remote = await readGist(cfg.token, id); }
+      const m = mergeSessions(getHist(), remote.sessions, load(LS_DEL, {}), remote.deleted);
+      const before = JSON.stringify(getHist());
+      save(LS_HIST, m.sessions); save(LS_DEL, m.deleted);
+      const same = JSON.stringify(remote.sessions) === JSON.stringify(m.sessions) && JSON.stringify(remote.deleted || {}) === JSON.stringify(m.deleted);
+      if (!id) id = (await gh('', { method: 'POST', body: JSON.stringify({ description: 'FormCheck sessions (analysis only, no video). Do not rename the file.', public: false, files: JSON.parse(gistBody(m)).files }) }, cfg.token)).id;
+      else if (!same) await gh('/' + encodeURIComponent(id), { method: 'PATCH', body: gistBody(m) }, cfg.token);
+      save(LS_SYNC, Object.assign(syncCfg(), { gistId: id, last: new Date().toISOString(), error: null }));
+      setSyncStatus();
+      if (before !== JSON.stringify(m.sessions)) { const cur = $('.screen.active'); if (cur && cur.id === 's-archive') renderArchive(); if (cur && cur.id === 's-history') renderHistory(); }
+      if (!quiet) toast(`Synced ${m.sessions.length} session${m.sessions.length === 1 ? '' : 's'}`);
+    } catch (e) {
+      save(LS_SYNC, Object.assign(syncCfg(), { error: e.message }));
+      setSyncStatus(); if (!quiet) toast(e.message, 6000);
+    } finally { syncing = null; }
+  })();
+  return syncing;
+}
+function setSyncStatus(msg) {
+  const cfg = syncCfg(), on = !!cfg.token;
+  $('#syncOff').classList.toggle('hidden', on); $('#syncOn').classList.toggle('hidden', !on);
+  $('#syncStatus').textContent = msg || (!on ? 'Not connected. Sessions are saved only in this browser.'
+    : cfg.error ? 'Sync problem: ' + cfg.error
+    : cfg.last ? `Connected. Last synced ${new Date(cfg.last).toLocaleString()}. Sessions sync after each analysis and when you open the app.` : 'Connected.');
+}
+$('#btnSyncConnect').addEventListener('click', async () => {
+  const t = $('#syncToken').value.trim();
+  if (!/^(ghp_|github_pat_|gho_)[A-Za-z0-9_]{20,}$/.test(t)) { toast('That doesn\'t look like a GitHub token. It starts with ghp_ (or github_pat_).', 5000); return; }
+  save(LS_SYNC, { token: t }); $('#syncToken').value = '';
+  await syncNow(false);
+  if (syncCfg().error && /token|permission/.test(syncCfg().error)) { save(LS_SYNC, {}); setSyncStatus(); toast('Not connected: ' + (syncCfg().error || 'token problem'), 6000); }
+});
+$('#btnSyncNow').addEventListener('click', () => syncNow(false));
+$('#btnSyncOff').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to disconnect'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Disconnect this browser'; }, 3500); return; }
+  delete b.dataset.armed; b.textContent = 'Disconnect this browser';
+  localStorage.removeItem(LS_SYNC); setSyncStatus(); toast('Disconnected. The token was removed from this browser.');
 });
 
 /* ---------------- offline / about ---------------- */
@@ -2518,6 +2637,7 @@ window.addEventListener('online', updatePill); window.addEventListener('offline'
 
 /* ---------------- boot ---------------- */
 renderHome();
+setSyncStatus(); syncNow(true);
 initSW().then(updatePill);
 updatePill();
 // small hook for automated smoke tests (no effect on normal use)
