@@ -97,7 +97,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:36px}
 .hist button{min-height:44px;min-width:44px;border-radius:12px;border:1px solid var(--line);background:var(--s2);cursor:pointer}
 .hist button.confirm{background:var(--bad);color:#fff}
 svg.trend{width:100%;height:auto;display:block}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:rgba(10,13,18,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(10,13,18,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 .tabs button{min-height:64px;border:0;background:none;color:var(--tx2);font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .tabs button span{font-size:12px;font-weight:700}.tabs button.active{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;opacity:0;transition:.2s;z-index:9;max-width:90vw;pointer-events:none}
@@ -111,6 +111,10 @@ button.hist{width:100%;background:none;border:0;border-bottom:1px solid var(--li
 hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 svg.trend g.pt{cursor:pointer}
 .num.wide{flex:1}
+.figs{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0}@media(min-width:560px){.figs{grid-template-columns:repeat(2,1fr)}}
+svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;display:block}
+.tpoints{padding-left:18px}.tpoints li{margin:10px 0;line-height:1.5}
+#s-technique .chips{position:sticky;top:58px;background:var(--bg);z-index:2}
 
 </style>
 </head>
@@ -285,6 +289,13 @@ svg.trend g.pt{cursor:pointer}
     <div class="actions"><button class="btn danger" id="sessDel" type="button">Delete this session</button></div>
   </section>
 
+  <!-- TECHNIQUE -->
+  <section class="screen" id="s-technique" aria-label="Technique">
+    <h1 class="title">Technique</h1>
+    <p class="hint">What good form looks like, with the same angles and distances the app checks.</p>
+    <div id="techBody"></div>
+  </section>
+
   <!-- ABOUT -->
   <section class="screen" id="s-about" aria-label="Privacy and limits">
     <h1 class="title">Privacy &amp; limits</h1>
@@ -316,6 +327,7 @@ svg.trend g.pt{cursor:pointer}
   <button type="button" data-tab="home" class="active">🏋️<span>Train</span></button>
   <button type="button" data-tab="history">📈<span>History</span></button>
   <button type="button" data-tab="archive">🗂️<span>Archive</span></button>
+  <button type="button" data-tab="technique">📐<span>Technique</span></button>
 </nav>
 <video id="workVideo" playsinline muted preload="auto" aria-hidden="true" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1592,20 +1604,21 @@ const saveSettings = () => save(LS_SET, settings);
 let mode = null, clip = null, result = null, data = null, cancelled = false;
 
 /* ---------------- navigation ---------------- */
-const SCREENS = ['home', 'setup', 'record', 'trim', 'proc', 'results', 'history', 'archive', 'session', 'about'];
+const SCREENS = ['home', 'setup', 'record', 'trim', 'proc', 'results', 'history', 'archive', 'session', 'technique', 'about'];
 function go(name) {
   if ((name === 'setup' || name === 'trim' || name === 'results') && !mode) name = 'home';
   if (name === 'results' && !result) name = 'setup';
   if (name !== 'record') stopCamera();
   if (name !== 'results') { const p = $('#player'); if (p && !p.paused) p.pause(); stopStepper(); }
   for (const s of SCREENS) $('#s-' + s).classList.toggle('active', s === name);
-  const tab = name === 'history' ? 'history' : (name === 'archive' || name === 'session') ? 'archive' : name === 'about' ? '' : 'home';
+  const tab = name === 'history' ? 'history' : (name === 'archive' || name === 'session') ? 'archive' : name === 'technique' ? 'technique' : name === 'about' ? '' : 'home';
   $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo(0, 0);
   if (name === 'setup') renderSetup();
   if (name === 'history') renderHistory();
   if (name === 'about') renderAbout();
   if (name === 'archive') renderArchive();
+  if (name === 'technique') renderTechnique();
   if (name === 'results') requestAnimationFrame(drawOverlay);
 }
 document.addEventListener('click', e => {
@@ -1654,10 +1667,8 @@ function filmHTML(m) {
 function scoringHTML(m) {
   const hd = settings.hand === 'L' ? 'L' : 'R';
   const rows = m.checks.map(c => `<li><b>${esc(FC.fill(c.label, hd))}</b> ${c.weight ? `(${c.weight} points)` : '(shown, not scored)'}: ${esc(FC.fill(c.rule, hd))}</li>`).join('');
-  const noun = itemNoun(m);
-  return `<p>Each ${noun} starts at 100. Each check is a <span class="v-pass">Pass</span> (nothing off), a <span class="v-warn">Warning</span> (half its points off) or a <span class="v-fail">Miss</span> (all its points off). Bigger checks are worth more points.</p>
+  return `<p>What this mode checks, and what counts as a <span class="v-pass">Pass</span>, <span class="v-warn">Warning</span> or <span class="v-fail">Miss</span>. How the points add up to a score is the same for every mode: see the <button type="button" class="link" data-go="technique">Technique tab</button>.</p>
   <ul>${rows}</ul>
-  <p>If a check can't be seen in your video it shows "Not visible" and doesn't count against you; the score is worked out from the checks that could be seen. If less than half the points can be seen, or your body isn't tracked clearly, no score is given. The "One fix" is the check that cost the most points on that ${noun}; the main fix is the one that cost the most across the whole clip.</p>
   ${m.analyzer === 'serve' ? `<p class="hint">Written for a ${hd === 'L' ? 'left' : 'right'}-handed player (change it under Handedness).</p>` : ''}
   ${m.unmeasurable ? `<p class="hint">Not measured: ${esc(m.unmeasurable)}</p>` : ''}
   <p class="hint">Thresholds are coaching rules of thumb for recreational players, not research-grade norms.</p>`;
@@ -2313,6 +2324,137 @@ updatePill();
 window.FormCheckApp = { go, get result() { return result; },
   _test: { set(m, c, r, d, meta) { mode = FC.modeById(m); clip = c; result = r; data = d; liveMeta = meta || { id: newId(), date: new Date().toISOString(), title: c.title, heightCm: 170, file: { name: 'IMG_0001.MOV', lastModified: Date.now(), duration: 20 } }; liveId = liveMeta.id; },
     save() { saveHistory(toStored(result, liveMeta)); return liveMeta.id; }, renderResults, renderHistory, renderArchive, openSession, renderSetup } };
+
+/* ---------------- Technique tab: ideal-form schematics + common scoring method ---------------- */
+const TC = { hit: '#c6ff3d', off: '#3de0ff', mark: '#ff9f1c', txt: '#eef3f8', dim: '#9aa7b8', rk: '#cfd6df', ball: '#e8ff5a' };
+function tLine(a, b, c, w, dash) { return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${dash ? ' stroke-dasharray="5 5"' : ''}/>`; }
+function tArc(c, a, b, r, label, lx, ly) {
+  const t1 = Math.atan2(a[1] - c[1], a[0] - c[0]), t2 = Math.atan2(b[1] - c[1], b[0] - c[0]);
+  let d = t2 - t1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  const p1 = [c[0] + r * Math.cos(t1), c[1] + r * Math.sin(t1)], p2 = [c[0] + r * Math.cos(t1 + d), c[1] + r * Math.sin(t1 + d)];
+  const mid = t1 + d / 2, tx = lx != null ? lx : c[0] + (r + 16) * Math.cos(mid), ty = ly != null ? ly : c[1] + (r + 16) * Math.sin(mid) + 4;
+  return `<path d="M${p1[0].toFixed(1)},${p1[1].toFixed(1)} A${r},${r} 0 0 ${d > 0 ? 1 : 0} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}" fill="none" stroke="${TC.mark}" stroke-width="2"/>` +
+    (label ? `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">${label}</text>` : '');
+}
+function tArrow(a, b, label, lx, ly, curve) {
+  const path = curve ? `M${a[0]},${a[1]} Q${curve[0]},${curve[1]} ${b[0]},${b[1]}` : `M${a[0]},${a[1]} L${b[0]},${b[1]}`;
+  return `<path d="${path}" fill="none" stroke="${TC.mark}" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#tArr)"/>` +
+    (label ? `<text x="${lx}" y="${ly}" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">${label}</text>` : '');
+}
+function tMark(p, n) { return `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${TC.mark}"/><text x="${p[0]}" y="${p[1] + 4}" fill="#0a0d12" font-size="11" font-weight="800" text-anchor="middle">${n}</text>`; }
+// p: joints; R side = right-hander's hitting side (lime), L side cyan
+function tFigure(p, extra, vb) {
+  const shm = [(p.ls[0] + p.rs[0]) / 2, (p.ls[1] + p.rs[1]) / 2], hpm = [(p.lh[0] + p.rh[0]) / 2, (p.lh[1] + p.rh[1]) / 2];
+  let s = '';
+  s += tLine([10, 262], [290, 262], '#263043', 2);
+  s += tLine(p.lh, p.lk, TC.off, 5) + tLine(p.lk, p.la, TC.off, 5) + tLine(p.rh, p.rk, TC.hit, 5) + tLine(p.rk, p.ra, TC.hit, 5);
+  s += tLine(shm, hpm, TC.txt, 6) + tLine(p.ls, p.rs, TC.txt, 4) + tLine(p.lh, p.rh, TC.txt, 4);
+  s += tLine(p.ls, p.le, TC.off, 5) + tLine(p.le, p.lw, TC.off, 5) + tLine(p.rs, p.re, TC.hit, 5) + tLine(p.re, p.rw, TC.hit, 5);
+  if (p.racket) s += tLine(p.racket[0], p.racket[1], TC.rk, 3) + `<ellipse cx="${p.racket[1][0]}" cy="${p.racket[1][1]}" rx="9" ry="13" fill="none" stroke="${TC.rk}" stroke-width="3" transform="rotate(${p.racket[2] || 0} ${p.racket[1][0]} ${p.racket[1][1]})"/>`;
+  if (p.ball) s += `<circle cx="${p.ball[0]}" cy="${p.ball[1]}" r="6" fill="${TC.ball}"/>`;
+  s += `<circle cx="${p.hd[0]}" cy="${p.hd[1]}" r="13" fill="#0a0d12" stroke="${TC.txt}" stroke-width="4"/>`;
+  for (const k of ['ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra']) s += `<circle cx="${p[k][0]}" cy="${p[k][1]}" r="3.5" fill="#fff"/>`;
+  return `<svg class="schem" viewBox="${vb || '0 0 300 280'}" role="img"><defs><marker id="tArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${TC.mark}"/></marker></defs>${s}${extra || ''}</svg>`;
+}
+const FIG = {
+  fhLoad: () => { const p = { hd: [150, 38], ls: [162, 70], rs: [140, 72], le: [182, 92], lw: [204, 98], re: [114, 94], rw: [90, 118], racket: [[90, 118], [62, 94], 40], lh: [156, 140], rh: [144, 140], lk: [188, 196], la: [204, 258], rk: [146, 200], ra: [110, 258], ball: [250, 150] };
+    return tFigure(p, tArc(p.rk, p.rh, p.ra, 18, '≤150°', 182, 226) + tMark([128, 62], 1) + tMark([82, 250], 3) + tMark([222, 104], 2) + `<text x="12" y="20" fill="${TC.dim}" font-size="12">Loading (end of backswing)</text>`); },
+  fhContact: () => { const p = { hd: [170, 38], ls: [178, 72], rs: [158, 70], le: [176, 98], lw: [164, 112], re: [188, 100], rw: [216, 118], racket: [[216, 118], [244, 110], 80], lh: [168, 140], rh: [154, 140], lk: [198, 198], la: [208, 258], rk: [148, 198], ra: [120, 254], ball: [258, 110] };
+    return tFigure(p, tArrow([196, 186], [236, 72], '', 0, 0, [214, 168]) + `<text x="262" y="78" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">low→high</text>` +
+      tArrow([150, 128], [196, 128], '8 cm+', 172, 122) + tLine([168, 150], [216, 150], TC.mark, 2) + `<text x="232" y="168" fill="${TC.mark}" font-size="11" font-weight="700" text-anchor="middle">hand 10 cm+</text><text x="232" y="181" fill="${TC.mark}" font-size="11" font-weight="700" text-anchor="middle">ahead of hip</text>` +
+      tMark([250, 136], 5) + tMark([128, 144], 4) + `<text x="12" y="20" fill="${TC.dim}" font-size="12">Contact</text>`); },
+  bhContact: () => { const p = { hd: [166, 38], ls: [154, 70], rs: [174, 72], le: [192, 106], lw: [214, 120], re: [198, 98], rw: [216, 118], racket: [[215, 119], [245, 111], 80], lh: [152, 140], rh: [166, 140], lk: [150, 198], la: [118, 256], rk: [196, 198], ra: [208, 258], ball: [259, 111] };
+    return tFigure(p, tArrow([196, 186], [238, 74], '', 0, 0, [214, 168]) + `<text x="262" y="80" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">low→high</text>` +
+      tArrow([148, 128], [194, 128], '8 cm+', 170, 122) + tMark([228, 132], 1) + tArc(p.rk, p.rh, p.ra, 18, '≤150°*', 236, 220) + `<text x="12" y="20" fill="${TC.dim}" font-size="12">Two-handed backhand, contact</text>`); },
+  slice: () => { const p = { hd: [160, 38], ls: [148, 72], rs: [170, 70], le: [134, 88], lw: [108, 98], re: [196, 96], rw: [222, 122], racket: [[222, 122], [250, 118], 70], lh: [148, 140], rh: [162, 140], lk: [142, 198], la: [114, 258], rk: [198, 202], ra: [212, 258], ball: [262, 120] };
+    return tFigure(p, tArrow([212, 52], [222, 112], '', 0, 0, [206, 86]) + `<text x="236" y="52" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">high→low</text>` +
+      tArrow([226, 140], [284, 152], '25 cm+ through', 250, 172) + tArc(p.re, p.rs, p.rw, 16, '155°+', 186, 124) + tArc(p.rk, p.rh, p.ra, 18, '≤150°', 236, 214) + `<text x="12" y="20" fill="${TC.dim}" font-size="12">Backhand slice, contact</text>`); },
+  trophy: () => { const p = { hd: [158, 52], ls: [166, 80], rs: [138, 96], le: [172, 50], lw: [178, 18], re: [110, 98], rw: [104, 66], racket: [[104, 66], [90, 40], -20], lh: [158, 160], rh: [144, 160], lk: [180, 206], la: [168, 258], rk: [164, 210], ra: [142, 258], ball: [184, 4] };
+    return tFigure(p, tArc(p.le, p.ls, p.lw, 14, '160°+', 206, 52) + tArc(p.re, p.rs, p.rw, 14, '60–120°', 76, 104) +
+      tLine([120, 108], [190, 82], TC.mark, 2, true) + `<text x="226" y="94" fill="${TC.mark}" font-size="12" font-weight="700" text-anchor="middle">tilt 8°+</text>` +
+      tArc(p.lk, p.lh, p.la, 18, '≤145°', 222, 214) + tMark([128, 160], 4) + `<text x="12" y="270" fill="${TC.dim}" font-size="12">Trophy pose (deepest knee bend)</text>`, '0 -12 300 292'); },
+  serveContact: () => { const p = { hd: [158, 74], ls: [148, 108], rs: [168, 104], le: [150, 142], lw: [162, 160], re: [172, 66], rw: [176, 30], racket: [[176, 30], [182, 0], 10], lh: [150, 176], rh: [162, 176], lk: [156, 222], la: [152, 254], rk: [168, 222], ra: [170, 252], ball: [184, -12] };
+    return tFigure(p, tArc(p.re, p.rs, p.rw, 14, '155°+', 206, 74) + tArrow([118, 200], [118, 160], '12 cm+', 96, 214) +
+      tLine([40, 30], [140, 30], TC.mark, 2, true) + `<text x="56" y="22" fill="${TC.mark}" font-size="11" font-weight="700">hand at 100%+</text><text x="56" y="46" fill="${TC.mark}" font-size="11" font-weight="700">of your reach</text>` +
+      `<text x="12" y="276" fill="${TC.dim}" font-size="12">Contact (up on your toes)</text>`, '0 -28 300 312'); },
+  rally: () => {
+    let s = `<rect x="20" y="30" width="260" height="210" fill="none" stroke="#263043" stroke-width="2"/>` + tLine([20, 200], [280, 200], TC.dim, 2) + tLine([150, 192], [150, 208], TC.dim, 3) +
+      `<text x="150" y="226" fill="${TC.dim}" font-size="11" text-anchor="middle">centre mark (baseline)</text><text x="150" y="22" fill="${TC.dim}" font-size="11" text-anchor="middle">net side · seen from above</text>`;
+    s += `<ellipse cx="140" cy="182" rx="5" ry="8" fill="${TC.off}"/><ellipse cx="160" cy="182" rx="5" ry="8" fill="${TC.hit}"/>` + tMark([150, 160], 1);
+    s += tArrow([166, 176], [208, 168], '', 0, 0) + tMark([196, 152], 2);
+    for (const [x, y] of [[216, 170], [226, 176], [234, 168], [242, 174]]) s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${TC.txt}"/>`;
+    s += tMark([232, 150], 3) + `<circle cx="252" cy="166" r="7" fill="${TC.ball}"/>` + tMark([262, 140], 4);
+    s += tArrow([240, 190], [170, 192], '', 0, 0, [205, 205]) + tMark([206, 218], 5);
+    return `<svg class="schem" viewBox="0 0 300 240" role="img"><defs><marker id="tArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${TC.mark}"/></marker></defs>${s}</svg>`;
+  }
+};
+const TECH = [
+  { id: 'fh', title: '🎾 Forehand', intro: 'Drawn for a right-hander seen from the side, hitting to the right. Left-handers: mirror everything (swap left and right). Lime = your right (hitting) side, blue = your left side.',
+    figs: ['fhLoad', 'fhContact'],
+    points: [
+      ['1 · Unit turn and coil', 'Turn your shoulders and hips together as one unit, with your left hand on the racket throat. Let your shoulders turn a little further than your hips, so your body is wound up like a spring. The app wants at least 10° of difference between your hip line and shoulder line at the end of the backswing.'],
+      ['2 · Left arm points at the ball', 'Your left arm reaches out toward the ball. It helps you turn and judge the distance.'],
+      ['3 · Load the right leg', 'Sit into your right (back) leg like a quarter squat. The knee angle should be 150° or less (180° is a straight leg). Your weight starts on that leg.'],
+      ['4 · Hips → shoulders → arm', 'Start the swing by turning your hips toward the net. Your shoulders follow, and your arm and racket come last, like cracking a whip. Your shoulders should turn at least 25° between the backswing and contact. If they don\'t, it\'s an arm-only swing.'],
+      ['5 · Contact in front, low to high, weight forward, head still', 'Hit the ball well in front of you: your right hand at least 10 cm ahead of your left (front) hip. The racket comes up from below the ball (your hand rises at least 8 cm into contact). Your hips move at least 8 cm toward the net from the backswing to contact. Keep your head still (moving under 8 cm) and look at the contact point.'],
+      ['Finish', 'Your right hand ends above shoulder height, wrapped over your left shoulder, and you stay upright (leaning 20° or less).']
+    ] },
+  { id: 'bh', title: '🎾 Backhand (one- or two-handed)', intro: 'Drawn for a right-hander (two-handed) seen from the side. On a backhand your right side is in front: right foot forward, left foot back. Left-handers: mirror it.',
+    figs: ['bhContact'],
+    points: [
+      ['Grip is detected for you', 'If your hands stay together through contact (wrists within about 20 cm), the app treats the swing as two-handed. If your left hand lets go and moves away (more than about 32 cm), it\'s one-handed. In between, the swing says "grip unclear".'],
+      ['Turn and load the left leg', 'Turn your shoulders until your back partly faces the net, with both hands on the racket. Sit into your left (back) leg, with the knee at 150° or less (*the same knee-bend rule as the forehand).'],
+      ['1 · Contact in front, low to high', 'Hit the ball in front of your right (front) hip, at least 10 cm ahead, with the racket coming up from below the ball (your hands rise at least 8 cm into contact). Push off the left leg so your hips move at least 8 cm toward the net, and keep pressure on your right leg through the shot.'],
+      ['Hips → shoulders → arms', 'The same whip as the forehand: hips turn first, then shoulders, then arms. Two-handers keep the hands together so the arms move as one unit.'],
+      ['Finish', 'Finish high, with the racket up near your right shoulder, and stay balanced.']
+    ] },
+  { id: 'slice', title: '🔪 Backhand slice', intro: 'Drawn for a right-hander seen from the side. Left-handers: mirror it.',
+    figs: ['slice'],
+    points: [
+      ['Start high', 'Take the racket back above the ball, about shoulder height, with your shoulders turned sideways.'],
+      ['High to low', 'Swing down and through the ball: your hand should come down at least 8 cm into contact, as if you\'re cutting under it.'],
+      ['Straight arm', 'At contact your right arm is nearly straight: elbow 155° or more.'],
+      ['Extend through', 'Keep the racket moving toward your target for at least 25 cm after contact, before it rises. Imagine hitting through three balls in a row.'],
+      ['Legs and weight', 'Bend your right (front) knee to 150° or less, step in and let your weight move forward. Your left arm goes back for balance.']
+    ] },
+  { id: 'serve', title: '🚀 Serve', intro: 'Drawn for a right-hander seen from the side, serving to the right. Your left arm tosses and your right arm hits. Left-handers: mirror it.',
+    figs: ['trophy', 'serveContact'],
+    points: [
+      ['Toss', 'Your left arm (tossing arm) lifts straight up and stays up: elbow 160° or more, hand above your head.'],
+      ['Trophy pose', 'Your right elbow comes up to about shoulder height, bent like an L (60–120°). Your shoulders tilt so your left shoulder is at least 8° higher than your right.'],
+      ['Knees and hips', 'At the trophy pose bend your knees to 145° or less. This is your lowest point (marker 4).'],
+      ['Leg drive and contact', 'Push up hard: your hips should rise at least 12 cm from the trophy pose to contact. Hit with your right arm straight (155°+) at the top of your reach: your hand at 100% or more of how high it reaches when you stand flat-footed (about 1.19 × your height).'],
+      ['Landing', 'Land on your left (front) foot inside the court and stay upright (leaning 25° or less).'],
+      ['Slice and kick', 'Slice: brush around the side of the ball. Kick: brush up the back of the ball so it rolls off the strings. The camera can\'t see the racket face or spin, so the app gives you a self-check cue for these.']
+    ] },
+  { id: 'rally', title: '👟 Rally / footwork', intro: 'Seen from above, from behind the baseline.',
+    figs: ['rally'],
+    points: [
+      ['1 · Split step', 'A small hop onto both feet just as your opponent hits (in the air for about 0.06–0.45 s).'],
+      ['2 · First step', 'Move within 0.35 s of landing, and your first step goes toward the ball, not away.'],
+      ['3 · Small steps', 'Take at least 2 small adjustment steps in the last second before you hit, so you arrive balanced.'],
+      ['4 · Set at contact', 'Be nearly stopped when you hit: moving sideways under 60 cm/s.'],
+      ['5 · Recover', 'Head back toward the middle straight after the shot: within 1.5 s close at least 40% of the gap (or already be within 40 cm).']
+    ] }
+];
+function scoringCommonHTML() {
+  return `<p>Every rep, swing, serve or shot starts at <b>100</b>. Each check is worth some points (bigger checks are worth more; you can see each mode's list under "How scoring works" on its setup screen).</p>
+  <ul><li><span class="v-pass"><b>Pass</b></span>: nothing taken off.</li><li><span class="v-warn"><b>Warning</b></span>: half that check's points taken off.</li><li><span class="v-fail"><b>Miss</b></span>: all of that check's points taken off.</li><li><b>Not visible</b>: the camera couldn't see it, so it doesn't count either way.</li></ul>
+  <p><b>Score = 100 × (1 − points taken off ÷ points that could be seen).</b> Example: a forehand where weight transfer is a Miss (25 points) and head stability is a Warning (half of 10 = 5) scores 100 − 25 − 5 = <b>70</b>.</p>
+  <p><b>When there's no score:</b> if your body isn't tracked clearly (under 50% confidence on that swing), or less than half of the points could be seen, that swing shows "—" instead of a made-up number. If the whole clip is too dark, too small or cut off, nothing is scored and you get tips to re-film.</p>
+  <p><b>One fix</b> is the check that cost the most points on that swing. The <b>main fix</b> is the check that cost the most points across the whole clip.</p>
+  <p class="hint">Thresholds are coaching rules of thumb for recreational players, set a little above the measurement error. They're not research-grade norms, medical advice or force-plate measurements.</p>`;
+}
+function renderTechnique() {
+  const el = $('#techBody'); if (el.dataset.done) return;
+  el.innerHTML = `<div class="chips">${TECH.map(t => `<button type="button" class="chip" data-tj="${t.id}">${t.title}</button>`).join('')}<button type="button" class="chip" data-tj="scoring">🧮 Scoring</button></div>` +
+    TECH.map(t => `<div class="card prose" id="tech-${t.id}"><h3>${t.title}</h3><p class="hint">${esc(t.intro)}</p>
+      <div class="figs">${t.figs.map(f => FIG[f]()).join('')}</div>
+      <ul class="tpoints">${t.points.map(([h, b]) => `<li><b>${esc(h)}</b><br>${esc(b)}</li>`).join('')}</ul></div>`).join('') +
+    `<div class="card prose" id="tech-scoring"><h3>🧮 How scoring works (all modes)</h3>${scoringCommonHTML()}</div>`;
+  el.dataset.done = '1';
+}
+document.addEventListener('click', e => { const j = e.target.closest('[data-tj]'); if (j) { const t = document.getElementById('tech-' + j.dataset.tj); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 
 </script>
 </body>
