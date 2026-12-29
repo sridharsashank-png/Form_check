@@ -103,7 +103,7 @@ svg.trend{width:100%;height:auto;display:block}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;opacity:0;transition:.2s;z-index:9;max-width:90vw;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (min-width:640px){.mode-grid{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
-.checklist{margin:4px 0 2px}.crow{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}.crow:first-child{border-top:0}.crow b{font-size:14px}
+.checklist{margin:4px 0 2px}.crow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}.crow:first-child{border-top:0}.crow b{font-size:14px}
 .stats1{margin-top:10px;display:grid;gap:8px;font-size:14px}.stats1>div{background:var(--bg);border-radius:10px;padding:8px 10px}
 a.ext{color:var(--acc2);white-space:nowrap}
 .card.cam .chips{padding-bottom:0}
@@ -115,6 +115,7 @@ svg.trend g.pt{cursor:pointer}
 svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;display:block}
 .tpoints{padding-left:18px}.tpoints li{margin:10px 0;line-height:1.5}
 #s-technique .chips{position:sticky;top:58px;background:var(--bg);z-index:2}
+.seg.four button{font-size:13px;padding:0 3px}
 
 </style>
 </head>
@@ -158,6 +159,11 @@ svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--lin
     <div class="card" id="optHand">
       <label class="lbl">Handedness</label>
       <div class="seg" data-opt="hand"><button type="button" data-v="R">Right-handed</button><button type="button" data-v="L">Left-handed</button></div>
+    </div>
+    <div class="card" id="optCam">
+      <label class="lbl">Camera angle</label>
+      <div class="seg four" data-opt="camera"><button type="button" data-v="auto">Auto-detect</button><button type="button" data-v="side">Side</button><button type="button" data-v="behind">Behind / front</button><button type="button" data-v="45">45°</button></div>
+      <p class="hint">Pick where the camera was. The clip is analysed once with this angle. Auto-detect guesses from how your hand moves at contact; picking it yourself is more reliable.</p>
     </div>
     <div class="card" id="optServe">
       <label class="lbl">Serve type</label>
@@ -817,6 +823,31 @@ function domFromSpeed(ctx, hand) {
   return { fast, sp };
 }
 
+
+// One plain sentence per swing/serve/shot: what went best and the biggest issue (the one the fix targets).
+const GOOD = { weight: 'your weight moved into the shot', chain: 'good hips-then-shoulders turn', contact: 'contact out in front', extend: 'full extension through the ball',
+  knees: 'good knee bend', finish: 'full follow-through', head: 'head steady at contact', balance: 'balanced finish', toss: 'straight tossing arm',
+  trophy: 'solid trophy pose', sknees: 'good knee bend', drive: 'strong push up from the legs', height: 'high contact point', landing: 'balanced landing',
+  split: 'split step on time', first: 'quick first step the right way', adjust: 'good small adjustment steps', set: 'set at contact', recover: 'quick recovery to the middle' };
+const BAD = { weight: 'your weight stayed on your back foot', chain: 'your arm did most of the work (hips and shoulders turned late)', contact: 'contact was late or too close to you',
+  extend: "your arm didn't extend fully", knees: 'not enough knee bend', finish: 'the follow-through stopped short', head: 'your head moved at contact',
+  balance: 'you were off balance at the finish', toss: 'the tossing arm bent or dropped early', trophy: "the trophy pose wasn't set", sknees: 'not enough knee bend',
+  drive: 'little push up from the legs', height: 'contact was lower than you can reach', landing: 'the landing was off balance', split: 'no split step in time',
+  first: 'the first step was slow or the wrong way', adjust: 'few small adjustment steps', set: 'you were still moving at contact', recover: 'slow recovery to the middle' };
+function describeItem(it, prefix) {
+  if (it.score == null) return (prefix ? prefix + 'not scored' : 'Not scored');
+  const cs = (it.checks || []).filter(c => c.status === 'pass' || c.status === 'warn' || c.status === 'fail');
+  const good = cs.filter(c => c.status === 'pass').sort((a, b) => b.weight - a.weight)[0];
+  const bad = it.fixCheck ? cs.find(c => c.id === it.fixCheck) : null;
+  let badTxt = bad ? BAD[bad.id] || bad.label.toLowerCase() : null;
+  if (bad && bad.id === 'weight' && it.weightWord === 'FELL AWAY') badTxt = 'you fell away from the shot';
+  const goodTxt = good ? GOOD[good.id] || good.label.toLowerCase() : null;
+  let t = goodTxt && badTxt ? `${goodTxt}, but ${badTxt}` : goodTxt ? `${goodTxt}, and every check passed` : badTxt || 'scored';
+  t = (prefix || '') + t;
+  return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+}
+FC.describeItem = describeItem;
+
 /* ---------- groundstroke analyzer ---------- */
 const LINKS = {
   chain: { url: 'https://www.playerdevelopment.usta.com/Improve-Your-Game/Sport-Science/114390_Technique_The_Kinetic_Chain', label: 'USTA: the kinetic chain explained' },
@@ -843,6 +874,32 @@ function analyzeGroundstroke(ctx, mode) {
   }
   let { peaks } = findSpeedPeaks(ctx, both, 0.9, 150);
   if (!peaks.length) { result.noItems = 'No swings found (the hitting hand never moved fast). Film full-speed swings, and make sure your hitting arm is visible.'; return result; }
+  // forehand or backhand? Just before contact, a forehand has your hitting hand on your hitting-arm side of the body
+  // (measured along the line through your hips, model's 3D estimate); a backhand has it on the other side.
+  {
+    const H = SIDE[hand], O = SIDE[other(hand)];
+    const sideAt = i => {
+      const f = ctx.frames[i]; if (!f || !f.ok || !need(f, [H.WR, 23, 24], 0.3)) return NaN;
+      const a = sub(Wd(f, H.HIP), Wd(f, O.HIP)); const m = Math.hypot(a.x, a.z); if (m < 1e-3) return NaN;
+      const r = sub(Wd(f, H.WR), mid(Wd(f, 23), Wd(f, 24)));
+      return (r.x * a.x + r.z * a.z) / m;
+    };
+    const kinds = peaks.map(c => {
+      const v = []; for (let i = Math.max(0, c - ctx.secs(0.35)); i <= c - ctx.secs(0.1); i++) { const x = sideAt(i); if (isNum(x)) v.push(x); }
+      const m = v.length ? median(Float64Array.from(v)) : NaN;
+      return !isNum(m) ? 'unclear' : m > 0.06 ? 'forehand' : m < -0.06 ? 'backhand' : 'unclear';
+    });
+    const want = isFH ? 'forehand' : 'backhand', otherKind = isFH ? 'backhand' : 'forehand';
+    const nOther = kinds.filter(k => k === otherKind).length;
+    result.shotKinds = peaks.map((c, i) => kinds[i]);
+    if (nOther) {
+      const keep = peaks.filter((c, i) => kinds[i] !== otherKind);
+      ctx.unclearKind = new Set(peaks.filter((c, i) => kinds[i] === 'unclear'));
+      result.skipped = `Skipped ${nOther} ${otherKind}${nOther === 1 ? '' : 's'} in this clip. ${keep.length ? `Only your ${want}s are scored here. ` : ''}Pick ${isFH ? 'Backhand' : 'Forehand'} to score ${nOther === 1 ? 'it' : 'them'}.`;
+      peaks = keep;
+      if (!peaks.length) { result.noItems = `No ${want}s found in this clip (${nOther} ${otherKind}${nOther === 1 ? '' : 's'} skipped). Pick ${isFH ? 'Backhand' : 'Forehand'} to score ${nOther === 1 ? 'it' : 'them'}, or check the handedness setting.`; return result; }
+    } else ctx.unclearKind = new Set(peaks.filter((c, i) => kinds[i] === 'unclear'));
+  }
   // camera angle: from the direction the hand travels at contact (model's 3D estimate):
   // across the frame = side view, into/out of the frame = behind/front, in between = 45 degrees
   let cam = st.camera && st.camera !== 'auto' ? st.camera : null, zSign = 1;
@@ -977,16 +1034,19 @@ function analyzeGroundstroke(ctx, mode) {
     if (sw.conf < 0.5) Object.assign(sw, { checks: [], score: null, unscoredReason: `Your body wasn't tracked clearly enough around this swing (${Math.round(sw.conf * 100)}% confidence), so it wasn't scored.` });
     else Object.assign(sw, runChecks(mode.checks, ctx, sw));
     const v = CHECKS.weightTransfer.verdict(sw);
-    const gripTxt = isFH || isSlice ? '' : grip === 'unsure' ? 'grip unclear · ' : grip + ' · ';
-    sw.headline = `${gripTxt}${v ? v.word.toLowerCase().replace('into the shot', 'weight into the shot') : 'weight transfer not visible'}`;
+    sw.weightWord = v ? v.word : null;
+    const pre = [isFH || isSlice ? '' : grip === 'unsure' ? '' : grip, sw.stance && sw.stance !== 'unclear' ? sw.stance + ' stance' : ''].filter(Boolean).join(', ');
+    sw.headline = describeItem(sw, pre ? pre + ', ' : '');
     if (grip === 'unsure') sw.note = 'Grip unclear on this swing (hands neither clearly together nor apart), so it was measured with your faster hand.';
-    sw.stats = isSlice ? [] : [['Hand speed at contact', `${r0(sw.handSpeed / 100 * 3.6)} km/h`, 'Goes up with rotation, leg drive and strength work. Compare between sessions filmed the same way.']];
+    if (ctx.unclearKind && ctx.unclearKind.has(c)) sw.note = (sw.note ? sw.note + ' ' : '') + `Couldn't tell for sure whether this was a ${isFH ? 'forehand' : 'backhand'}, so it was scored as one.`;
+    sw.stats = [];
     result.items.push(sw);
   });
   result.summary = summarize(result.items, mode.checks);
   const verdicts = {};
   for (const it of result.items) { const v = CHECKS.weightTransfer.verdict(it); if (v) verdicts[v.word] = (verdicts[v.word] || 0) + 1; }
   result.summary.weightVerdicts = verdicts;
+  { const hs = result.items.filter(it => it.score != null && isNum(it.handSpeed)).map(it => it.handSpeed / 100 * 3.6); if (hs.length && !isSlice) result.summary.handSpeedKmh = Math.round(hs.reduce((a, b) => a + b, 0) / hs.length); }
   if (!isFH && !isSlice) { const g = {}; for (const it of result.items) g[it.grip] = (g[it.grip] || 0) + 1; result.summary.grips = g; }
   return result;
 }
@@ -1086,7 +1146,7 @@ function analyzeServe(ctx, mode) {
     }
     const type = st.serveType || 'flat';
     sv.type = type;
-    sv.headline = `${type[0].toUpperCase() + type.slice(1)} serve · contact at ${r0(sv.reachRatio * 100)}% of your reach`;
+    sv.headline = describeItem(sv, `${type} serve: `);
     sv.note = type === 'kick' ? `Self-check (the camera can't see this): brush up the back of the ball, from about 7 to 1 o'clock, so it rolls off the strings. Your hand moved ${sv.brush || '—'} at contact; kick serves usually go mostly upward.`
       : type === 'slice' ? `Self-check (the camera can't see this): the racket face should brush around the side of the ball (3 o'clock for right-handers, 9 for left-handers). Your hand moved ${sv.brush || '—'} at contact.`
       : 'Flat serve: hit up and through the ball at the highest point you can reach comfortably.';
@@ -1164,7 +1224,7 @@ function analyzeFootwork(ctx, mode) {
     sh.recoveryWindow = ctx.t[e] - ctx.t[c];
     result.events.push({ t: ctx.t[c], label: `Shot ${k + 1} contact`, item: k + 1, key: true });
     Object.assign(sh, runChecks(mode.checks, ctx, sh));
-    sh.headline = `${sh.split ? 'Split step ✓' : 'No split step'} · ${sh.setState} at contact`;
+    sh.headline = describeItem(sh, '');
     sh.stats = isNum(sh.reaction) ? [['Reaction after split step', `${f2(sh.reaction)} s`, 'Gets faster with reaction drills.']] : [];
     result.items.push(sh);
   });
@@ -1659,15 +1719,15 @@ const MODES = [
     ]
   },
   { id: 'forehand', group: 'tennis', name: 'Forehand', icon: '🎾', analyzer: 'groundstroke', stroke: 'forehand',
-    options: ['hand'], fps: { choices: [30, 60], def: 60 },
-    film: { angle: 'Best: side view from the net post line, looking across your hitting direction. Behind the baseline or 45° also work; the app detects which.', distance: '6–10 m; whole body and racket path in frame for every swing.', fps: '60 fps or more (slow-mo 120/240 fps is even better).',
+    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 },
+    film: { angle: 'Best: side view from the net post line, looking across your hitting direction. Behind the baseline or 45° also work; pick the angle on the setup screen.', distance: '6–10 m; whole body and racket path in frame for every swing.', fps: '60 fps or more (slow-mo 120/240 fps is even better).',
       tips: ['Tripod or phone propped on a bag at waist height; don\'t pan.', 'One player in frame.', 'Clips with 3–10 swings work best.'] },
     checks: [CHECKS.weightTransfer, CHECKS.kineticChain, CHECKS.contactPoint, CHECKS.kneeBend, CHECKS.followThrough, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
   { id: 'backhand', group: 'tennis', name: 'Backhand', icon: '🎾', analyzer: 'groundstroke', stroke: 'backhand',
-    options: ['hand'], fps: { choices: [30, 60], def: 60 }, sub: 'One- or two-handed, detected per swing',
+    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 }, sub: 'One- or two-handed, detected per swing',
     film: null, checks: [CHECKS.weightTransfer, CHECKS.kineticChain, CHECKS.contactPoint, CHECKS.kneeBend, CHECKS.followThrough, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
   { id: 'slice', group: 'tennis', name: 'Backhand slice', icon: '🔪', analyzer: 'groundstroke', stroke: 'slice',
-    options: ['hand'], fps: { choices: [30, 60], def: 60 }, sub: 'Extension, high-to-low path',
+    options: ['hand', 'camera'], fps: { choices: [30, 60], def: 60 }, sub: 'Extension, high-to-low path',
     film: null, checks: [CHECKS.weightTransfer, CHECKS.contactPoint, CHECKS.extension, CHECKS.kneeBend, CHECKS.headStill, CHECKS.balance, CHECKS.stance] },
   { id: 'serve', group: 'tennis', name: 'Serve', icon: '🚀', analyzer: 'serve', options: ['hand', 'serveType'], fps: { choices: [30, 60], def: 60 },
     film: { angle: 'Side view (from the side fence, level with the baseline) is best for leg drive and contact height. Behind is OK for the toss arm and trophy.', distance: '6–10 m; keep space above your reach in frame for the contact point.', fps: '60 fps or more.',
@@ -1726,8 +1786,8 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 let toastT;
 function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 
-const settings = Object.assign({ unit: 'ftin', heightCm: null, hand: 'R', arm: 'auto', model: 'full', serveType: 'flat', fps: {} }, load(LS_SET, {}));
-settings.camera = 'auto'; // detected from the video now
+const settings = Object.assign({ unit: 'ftin', heightCm: null, hand: 'R', arm: 'auto', model: 'full', serveType: 'flat', camera: 'auto', fps: {} }, load(LS_SET, {}));
+if (!['auto', 'side', 'behind', '45'].includes(settings.camera)) settings.camera = 'auto';
 const saveSettings = () => save(LS_SET, settings);
 let mode = null, clip = null, result = null, data = null, cancelled = false;
 
@@ -1777,6 +1837,8 @@ function renderSetup() {
   }
   $('#optHand').classList.toggle('hidden', !mode.options.includes('hand'));
   $('#optServe').classList.toggle('hidden', !mode.options.includes('serveType'));
+  $('#optCam').classList.toggle('hidden', !mode.options.includes('camera'));
+  setSeg($('[data-opt=camera]'), settings.camera);
   $('#optArm').classList.toggle('hidden', !mode.options.includes('arm'));
   setSeg($('[data-opt=hand]'), settings.hand); setSeg($('[data-opt=serveType]'), settings.serveType); setSeg($('[data-opt=arm]'), settings.arm);
   setSeg($('[data-opt=model]'), settings.model);
@@ -2090,13 +2152,14 @@ async function runAnalysis() {
   liveId = newId();
   liveMeta = { id: liveId, date: new Date().toISOString(), title: clip.title, heightCm: H, defaultHeight: !entered, frames: frames.length, fps,
     file: { name: clip.name, lastModified: clip.fileDate, duration: clip.duration, start: clip.start, end: clip.end },
-    setup: { hand: settings.hand, fps, model: settings.model, heightCm: H, serveType: settings.serveType } };
+    setup: { hand: settings.hand, fps, model: settings.model, heightCm: H, serveType: settings.serveType, camera: settings.camera } };
   if (result.summary && result.summary.avg != null) saveHistory(toStored(result, liveMeta));
   renderResults();
   go('results');
 }
 
 /* ---------------- results (shared by live results and the archive) ---------------- */
+const cap = x => String(x).charAt(0).toUpperCase() + String(x).slice(1);
 const ST_ICON = { pass: '✅', warn: '⚠️', fail: '❌', na: '➖' };
 const ST_WORD = { pass: 'Pass', warn: 'Warning', fail: 'Miss', na: 'Not visible' };
 const scoreColor = s => s == null ? 'var(--tx2)' : s >= 85 ? 'var(--ok)' : s >= 65 ? 'var(--acc)' : s >= 45 ? 'var(--warn)' : 'var(--bad)';
@@ -2118,10 +2181,10 @@ function toStored(R, meta) {
   return { v: 2, id: meta.id, date: meta.date, mode: R.mode, modeName: m ? m.name : R.mode, title: meta.title || '', file: meta.file || null,
     score: S.avg == null ? null : S.avg, count: S.count || 0,
     summary: { avg: S.avg == null ? null : S.avg, count: S.count || 0, scoredCount: S.scoredCount || 0, mainFix: S.mainFix || null,
-      weightVerdicts: S.weightVerdicts || null, grips: S.grips || null, splitRate: S.splitRate == null ? null : S.splitRate, distanceCm: S.distanceCm == null ? null : S.distanceCm },
-    quality: { ok: R.quality.ok, issues: R.quality.issues }, noItems: R.noItems || null, notes: buildNotes(R, meta), camera: R.camera || null,
+      weightVerdicts: S.weightVerdicts || null, handSpeedKmh: S.handSpeedKmh == null ? null : S.handSpeedKmh, grips: S.grips || null, splitRate: S.splitRate == null ? null : S.splitRate, distanceCm: S.distanceCm == null ? null : S.distanceCm },
+    quality: { ok: R.quality.ok, issues: R.quality.issues }, noItems: R.noItems || null, skipped: R.skipped || null, notes: buildNotes(R, meta), camera: R.camera || null,
     items: (R.items || []).map(it => ({ index: it.index, title: it.title, score: it.score, headline: it.headline || '', unscoredReason: it.unscoredReason || null, note: it.note || null,
-      checks: (it.checks || []).filter(c => c.status !== 'info').map(c => ({ id: c.id, label: c.label, status: c.status })),
+      checks: (it.checks || []).filter(c => c.status !== 'info' || (c.value && c.value !== 'unclear')).map(c => c.status === 'info' ? { id: c.id, label: c.label, status: 'info', value: c.value } : { id: c.id, label: c.label, status: c.status }),
       fix: it.fix || null, drill: it.drill || null, link: it.link || null, stats: it.stats || [], phases: it.phases || null,
       keyT: ((R.events || []).find(e => e.item === it.index && e.key) || {}).t })),
     events: (R.events || []).map(e => ({ t: e.t, label: e.label, key: !!e.key, item: e.item })),
@@ -2144,10 +2207,8 @@ function analysisHTML(st, live) {
     <div><div class="verdict">${S.count} ${noun}</div>${extra.map(x => `<div class="hint">${esc(x)}</div>`).join('')}${S.scoredCount < S.count ? `<div class="hint">${S.count - S.scoredCount} not scored (body not clear enough)</div>` : ''}</div></div>
     ${S.mainFix ? `<div class="fix"><b>${m && m.analyzer === 'reps' ? 'Next-set fix' : 'Main fix'}</b>${esc(S.mainFix.text || S.mainFix)}</div>` : ''}
     ${S.mainFix && S.mainFix.drill ? `<div class="drill"><b>Drill:</b> ${esc(S.mainFix.drill)}${linkHTML(S.mainFix.link)}</div>` : ''}</div>`;
-  if (live && st.camera) {
-    h += `<div class="card cam"><span class="hint">Camera: <b>${esc(CAM_NAME[st.camera.view])}</b> ${st.camera.auto ? (st.camera.sure ? '(auto-detected)' : '(best guess)') : '(set by you)'}</span>
-      <div class="chips">${['side', 'behind', '45'].map(v => `<button type="button" class="chip${st.camera.view === v ? ' on' : ''}" data-cam="${v}">${CAM_NAME[v]}</button>`).join('')}</div></div>`;
-  }
+  if (st.camera) h += `<p class="hint cam">Camera: <b>${esc(CAM_NAME[st.camera.view])}</b> ${st.camera.auto ? (st.camera.sure ? '(auto-detected)' : '(auto-detected, best guess: pick the angle on the setup screen next time if this is wrong)') : '(you picked this)'}</p>`;
+  if (st.skipped) h += `<p class="hint">${esc(st.skipped)}</p>`;
   for (const it of st.items || []) h += itemHTML(it, live);
   if (st.notes && st.notes.length) h += `<details class="card guide"><summary>ℹ️ About this analysis</summary><ul class="hint">${st.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`;
   return h;
@@ -2161,7 +2222,7 @@ function itemHTML(it, live) {
     body += `<div class="phases">${it.phases.map((p, i) => `<div class="ph${i}" style="flex:${Math.max(0.05, p.s) / tot}">${f1(p.s)}s</div>`).join('')}</div>
       <div class="hint">${it.phases.map(p => `${esc(p.name)} ${f1(p.s)}s`).join(' · ')}</div>`;
   }
-  if (it.checks && it.checks.length) body += `<div class="checklist">${it.checks.map(c => `<div class="crow"><span>${ST_ICON[c.status] || ''}</span><span>${esc(c.label)}</span><b class="v-${c.status}">${ST_WORD[c.status] || ''}</b></div>`).join('')}</div>`;
+  if (it.checks && it.checks.length) body += `<div class="checklist">${it.checks.map(c => c.status === 'info' ? (c.value && c.value !== 'unclear' ? `<div class="crow"><span>${esc(c.label)}</span><b class="v-info">${esc(cap(c.value))}</b></div>` : '') : `<div class="crow"><span>${esc(c.label)}</span><b class="v-${c.status}">${ST_WORD[c.status] || ''}</b></div>`).join('')}</div>`;
   if (it.fix) body += `<div class="fix"><b>One fix</b>${esc(it.fix)}</div>`;
   else if (sc != null) body += `<div class="fix"><b>One fix</b>Nothing to fix here. Keep doing what you did.</div>`;
   if (it.drill) body += `<div class="drill"><b>Drill:</b> ${esc(it.drill)}${linkHTML(it.link)}</div>`;
@@ -2183,13 +2244,6 @@ function renderResults() {
   $('#keyChips').innerHTML = ev.map((e, i) => `<button type="button" class="chip${e.key ? ' key' : ''}" data-ev="${i}">${esc(e.label)}</button>`).join('') || '<span class="hint">No key moments.</span>';
   $('#scrub').value = 0;
 }
-document.addEventListener('click', e => {
-  const cb = e.target.closest('[data-cam]'); if (!cb || !data) return;
-  // re-score with a different camera angle (no need to re-run pose detection)
-  result = Object.assign(FC.analyze(data, Object.assign({}, settings, { heightCm: liveMeta.heightCm, camera: cb.dataset.cam }), mode.id), { clip: result.clip });
-  if (result.summary && result.summary.avg != null) saveHistory(toStored(result, liveMeta));
-  renderResults(); toast('Re-scored for ' + CAM_NAME[cb.dataset.cam]);
-});
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-ev]'); const s = e.target.closest('[data-seek]');
   let t = null;
@@ -2318,17 +2372,19 @@ function saveHistory(entry) {
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function entryTitle(e) { return e.title || `${e.modeName} · ${new Date(e.date).toLocaleDateString()}`; }
 let histFilter = 'all', histZoom = 10;
-function trendSVG(entries, title) {
+function trendSVG(entries, title, o) {
+  o = Object.assign({ get: e => e.score, max: 100, unit: '', what: 'score', note: '' }, o || {});
   const W = 640, H = 210, pl = 34, pr = 16, pt = 26, pb = 28;
-  const n = entries.length;
-  const pts = entries.map((e, i) => [pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), pt + (1 - e.score / 100) * (H - pt - pb)]);
-  const grid = [0, 50, 100].map(v => { const y = pt + (1 - v / 100) * (H - pt - pb); return `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#263043"/><text x="${pl - 6}" y="${y + 4}" fill="#9aa7b8" font-size="11" text-anchor="end">${v}</text>`; }).join('');
-  const line = n > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#c6ff3d" stroke-width="3" stroke-linejoin="round"/>` : '';
-  const dots = pts.map((p, i) => `<g class="pt" data-open="${esc(entries[i].id)}" role="button" tabindex="0" aria-label="${esc(entryTitle(entries[i]))}: ${entries[i].score}"><circle cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#0a0d12" stroke="#c6ff3d" stroke-width="3"/>${n <= 12 ? `<text x="${p[0]}" y="${p[1] - 12}" fill="#eef3f8" font-size="11" text-anchor="middle">${entries[i].score}</text>` : ''}</g>`).join('');
+  const n = entries.length, val = entries.map(o.get), mx = o.max;
+  const pts = entries.map((e, i) => [pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), pt + (1 - val[i] / mx) * (H - pt - pb)]);
+  const grid = [0, mx / 2, mx].map(v => { const y = pt + (1 - v / mx) * (H - pt - pb); return `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#263043"/><text x="${pl - 6}" y="${y + 4}" fill="#9aa7b8" font-size="11" text-anchor="end">${Math.round(v)}</text>`; }).join('');
+  const col = o.what === 'score' ? '#c6ff3d' : '#5ab0ff';
+  const line = n > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>` : '';
+  const dots = pts.map((p, i) => `<g class="pt" data-open="${esc(entries[i].id)}" role="button" tabindex="0" aria-label="${esc(entryTitle(entries[i]))}: ${val[i]}${o.unit}"><circle cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#0a0d12" stroke="${col}" stroke-width="3"/>${n <= 12 ? `<text x="${p[0]}" y="${p[1] - 12}" fill="#eef3f8" font-size="11" text-anchor="middle">${val[i]}</text>` : ''}</g>`).join('');
   const lbl = n ? `<text x="${pl}" y="${H - 8}" fill="#9aa7b8" font-size="11">${esc(new Date(entries[0].date).toLocaleDateString())}</text>` + (n > 1 ? `<text x="${W - pr}" y="${H - 8}" fill="#9aa7b8" font-size="11" text-anchor="end">${esc(new Date(entries[n - 1].date).toLocaleDateString())}</text>` : '') : '';
-  const delta = n > 1 ? entries[n - 1].score - entries[0].score : null;
-  return `<div><b>${esc(title)}</b> <span class="hint">${n} session${n > 1 ? 's' : ''}${delta != null ? ` · ${delta >= 0 ? '+' : ''}${delta} since the first one shown` : ''}</span></div>
-    <svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} score trend">${grid}${line}${dots}${lbl}</svg>`;
+  const delta = n > 1 ? val[n - 1] - val[0] : null;
+  return `<div><b>${esc(title)}</b> <span class="hint">${n} session${n > 1 ? 's' : ''}${delta != null ? ` · ${delta >= 0 ? '+' : ''}${delta}${o.unit} since the first one shown` : ''}</span></div>
+    <svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} ${o.what} trend">${grid}${line}${dots}${lbl}</svg>${o.note ? `<p class="hint">${esc(o.note)}</p>` : ''}`;
 }
 function modesWith(h) { return FC.MODES.filter(m => h.some(e => FC.modeById(e.mode) === m)); }
 function renderHistory() {
@@ -2341,7 +2397,14 @@ function renderHistory() {
   const charts = (histFilter === 'all' ? used : used.filter(m => m.id === histFilter)).map(m => {
     let list = h.filter(e => FC.modeById(e.mode) === m).sort((a, b) => a.date.localeCompare(b.date));
     if (histZoom) list = list.slice(-histZoom);
-    return trendSVG(list, `${m.icon} ${m.name}`);
+    let out = trendSVG(list, `${m.icon} ${m.name}`);
+    const sp = list.filter(e => e.summary && e.summary.handSpeedKmh != null);
+    if (sp.length) {
+      const top = Math.max(...sp.map(e => e.summary.handSpeedKmh));
+      out += trendSVG(sp, `${m.icon} ${m.name}: average hand speed (km/h)`, { get: e => e.summary.handSpeedKmh, max: Math.max(20, Math.ceil(top * 1.25 / 10) * 10), unit: ' km/h', what: 'hand speed',
+        note: 'Wrist speed at contact, measured from the video (not racket speed). Only compare sessions filmed the same way: same distance, angle and frame rate.' });
+    }
+    return out;
   }).join('<hr class="sep">');
   $('#trendCard').innerHTML = charts ? charts + '<p class="hint center">Tap a point to open that session.</p>' : '<p class="hint center">No sessions yet. Analyse a clip and your scores will show up here.</p>';
 }
