@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0d12">
+<meta name="theme-color" content="#f7f7f4">
+<script>try{var t=(JSON.parse(localStorage.getItem("formcheck.settings.v1")||"{}").theme)==="dark"?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}</script>
 <meta name="color-scheme" content="dark">
 <!-- Privacy, enforced by the browser: the page may only connect to itself, the MediaPipe library on jsDelivr and
      the pose model on Google Cloud Storage. Video and frames have nowhere else to go. -->
@@ -11,131 +12,273 @@
 <title>FormCheck · AI form trainer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d12'/%3E%3Cpath d='M20 46l10-14 8 6 10-18' stroke='%23c6ff3d' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#0a0d12;--s1:#121821;--s2:#1a2230;--line:#263043;--tx:#eef3f8;--tx2:#9aa7b8;--acc:#c6ff3d;--acc2:#3de0ff;--ok:#38e07b;--warn:#ffb020;--bad:#ff4d5e;--r:16px;--tap:52px}
+/* ---------- design tokens: light (default, high contrast for outdoor use) ---------- */
+:root{
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --r:14px;--r-sm:9px;--tap:52px;
+  --bg:#f7f7f4;--s1:#ffffff;--s2:#f1f1ed;--s3:#e9e9e4;
+  --line:#e3e3dd;--line2:#cfcfc8;
+  --tx:#141414;--tx2:#55585e;--tx3:#7a7d83;
+  --acc:#2f5bea;--acc-h:#2449c9;--acc-tx:#ffffff;--acc-soft:rgba(47,91,234,.08);--acc-line:rgba(47,91,234,.35);
+  --ok:#137a3a;--warn:#a35a00;--bad:#c62828;
+  --ok-soft:rgba(19,122,58,.09);--warn-soft:rgba(163,90,0,.1);--bad-soft:rgba(198,40,40,.08);
+  --bar:rgba(247,247,244,.86);--shadow:0 1px 2px rgba(20,20,20,.04),0 4px 16px rgba(20,20,20,.05);
+  --focus:0 0 0 3px rgba(47,91,234,.35);
+  /* drawings and charts */
+  --sk-bg:#ffffff;--sk-grid:#e6e6e0;--sk-hit:#2e8a0e;--sk-off:#1f6fd6;--sk-mark:#e06a00;--sk-txt:#141414;--sk-dim:#7a7d83;--sk-rk:#55585e;--sk-ball:#b8c800;--sk-joint:#141414;--sk-head:#ffffff;
+  --ch-score:#2f5bea;--ch-speed:#0f8a8a;--ch-dot:#ffffff;
+  color-scheme:light;
+}
+/* ---------- dark: its own palette, not an inversion ---------- */
+:root[data-theme="dark"]{
+  --bg:#0f1013;--s1:#17181c;--s2:#1d1f24;--s3:#25272d;
+  --line:#2a2d33;--line2:#3a3d44;
+  --tx:#f3f3f1;--tx2:#a3a6ad;--tx3:#80838a;
+  --acc:#7b95ff;--acc-h:#95a9ff;--acc-tx:#0f1013;--acc-soft:rgba(123,149,255,.1);--acc-line:rgba(123,149,255,.4);
+  --ok:#4ade80;--warn:#f5b342;--bad:#f87171;
+  --ok-soft:rgba(74,222,128,.1);--warn-soft:rgba(245,179,66,.1);--bad-soft:rgba(248,113,113,.1);
+  --bar:rgba(15,16,19,.84);--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  --focus:0 0 0 3px rgba(123,149,255,.45);
+  --sk-bg:#121317;--sk-grid:#2a2d33;--sk-hit:#b8f03c;--sk-off:#4cc9f0;--sk-mark:#ff9f1c;--sk-txt:#f3f3f1;--sk-dim:#a3a6ad;--sk-rk:#cfd2d8;--sk-ball:#e8ff5a;--sk-joint:#ffffff;--sk-head:#121317;
+  --ch-score:#7b95ff;--ch-speed:#38d0c8;--ch-dot:#17181c;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+html{background:var(--bg)}
+html,body{margin:0;color:var(--tx);font:16px/1.5 var(--sans);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{background:var(--bg);padding-bottom:calc(80px + env(safe-area-inset-bottom));transition:background-color .25s var(--ease),color .25s var(--ease)}
 button,input,select{font:inherit;color:inherit}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(10,13,18,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.brand{font-weight:900;letter-spacing:.08em;font-size:20px;font-style:italic}
-.brand span{color:var(--acc)}
-.pill{border:1px solid var(--line);background:var(--s1);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--tx2);min-height:36px}
-main{max-width:720px;margin:0 auto;padding:12px 14px}
-.screen{display:none}.screen.active{display:block;animation:fade .18s ease}
-@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
-.hero{font-size:28px;line-height:1.15;margin:12px 0 4px;font-weight:850}
-.title{font-size:24px;margin:6px 0 12px;font-weight:800}
-.group-title{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx2);margin:22px 2px 10px}
+:focus-visible{outline:none;box-shadow:var(--focus);border-radius:var(--r-sm)}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) max(16px,calc((100vw - 720px)/2 + 14px)) 10px;background:var(--bar);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand .mark{width:26px;height:26px;border-radius:7px;background:var(--tx);color:var(--bg);display:grid;place-items:center}
+.brand .mark svg{width:16px;height:16px;stroke-width:2.2}
+.brand span{color:var(--tx2);font-weight:500}
+.topr{display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--s1);border-radius:999px;padding:0 12px;font:500 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--tx2);min-height:36px;cursor:pointer;transition:border-color .2s var(--ease),color .2s var(--ease)}
+.pill:hover{border-color:var(--line2);color:var(--tx)}
+.pill.round{width:40px;min-height:40px;padding:0;justify-content:center;text-transform:none}
+.pill.round svg.i{width:18px;height:18px;vertical-align:0}
+
+main{max-width:720px;margin:0 auto;padding:16px 16px 8px}
+.screen{display:none}.screen.active{display:block;animation:enter .45s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- type ---------- */
+.eyebrow{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);margin:18px 2px 10px;display:flex;align-items:center;gap:8px}
+.eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.hero{font-size:clamp(28px,7.4vw,40px);line-height:1.08;letter-spacing:-.035em;margin:0 0 6px;font-weight:700;max-width:16ch}
+.lede{color:var(--tx2);margin:0 0 8px;max-width:46ch}
+.title{font-size:clamp(24px,6vw,30px);letter-spacing:-.03em;margin:8px 0 14px;font-weight:700;line-height:1.15}
+.group-title{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);margin:28px 2px 12px;display:flex;align-items:center;gap:10px}
+.group-title::after{content:"";flex:1;height:1px;background:var(--line)}
+h3{letter-spacing:-.015em;font-weight:650}
+
+/* ---------- mode tiles ---------- */
 .mode-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.mode{min-height:96px;border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(160deg,var(--s2),var(--s1));text-align:left;padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
-.mode:active{transform:scale(.98)}.mode .ic{font-size:26px}.mode b{font-size:17px}.mode small{color:var(--tx2);font-size:12px}
-.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
-.lbl{display:block;font-weight:700;margin-bottom:8px}.lbl.mt{margin-top:14px}
-.hint{color:var(--tx2);font-size:13px;font-weight:400}.center{text-align:center}.fine{color:var(--tx2);font-size:13px;margin-top:22px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px}
-.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--tx2);font-weight:650;cursor:pointer;padding:0 6px}
-.seg button.on{background:var(--acc);color:#0a0d12}
-.row{display:flex;gap:10px;margin-top:10px}.hidden{display:none!important}
-.num{flex:1;display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:var(--tap)}
-.num input{flex:1;width:100%;border:0;background:transparent;font-size:22px;font-weight:700;outline:none;min-height:var(--tap)}
-.num span{color:var(--tx2)}
+.mode{position:relative;min-height:112px;border-radius:var(--r);border:1px solid var(--line);background:var(--s1);box-shadow:var(--shadow);text-align:left;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;transition:transform .25s var(--ease),border-color .25s var(--ease),box-shadow .25s var(--ease)}
+.mode::after{content:"";position:absolute;right:14px;top:16px;width:7px;height:7px;border-top:1.75px solid var(--tx3);border-right:1.75px solid var(--tx3);transform:rotate(45deg);transition:transform .25s var(--ease),border-color .25s var(--ease)}
+.mode .ic{width:36px;height:36px;border-radius:10px;background:var(--s2);color:var(--tx);display:grid;place-items:center}
+.mode .ic svg.i{vertical-align:0}
+.mode b{font-size:16px;font-weight:650;letter-spacing:-.01em;display:block}
+.mode small{color:var(--tx2);font-size:12.5px;line-height:1.35;display:block;margin-top:2px}
+@media (hover:hover){.mode:hover{transform:translateY(-2px);border-color:var(--line2)}.mode:hover::after{transform:translateX(2px) rotate(45deg);border-color:var(--acc)}.mode:hover .ic{color:var(--acc)}}
+.mode:active{transform:scale(.985)}
+
+/* ---------- cards and forms ---------- */
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.card h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:17px}
+.lbl{display:block;font-weight:600;margin-bottom:8px;font-size:15px}.lbl.mt{margin-top:16px}
+.hint{color:var(--tx2);font-size:13.5px;font-weight:400;line-height:1.5}.center{text-align:center}
+.fine{color:var(--tx2);font-size:13px;margin-top:28px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;line-height:1.5}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--tx2);font-weight:600;font-size:14.5px;cursor:pointer;padding:0 6px;transition:background-color .2s var(--ease),color .2s var(--ease)}
+.seg button.on{background:var(--s1);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--line2)}
+:root[data-theme="dark"] .seg button.on{background:var(--s3)}
+.seg.four button{font-size:13px;padding:0 3px}
+.row{display:flex;gap:10px;margin-top:10px}
+.hidden{display:none!important}
+.num{flex:1;display:flex;align-items:center;background:var(--s1);border:1px solid var(--line2);border-radius:12px;padding:0 12px;min-height:var(--tap);transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.num:focus-within{border-color:var(--acc);box-shadow:var(--focus)}
+.num input{flex:1;width:100%;border:0;background:transparent;font-size:22px;font-weight:650;letter-spacing:-.01em;outline:none;min-height:var(--tap);font-variant-numeric:tabular-nums}
+.num input:focus-visible{box-shadow:none}
+.num span{color:var(--tx2);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.num.wide{flex:1}
+input.txt,.months input{min-height:52px;font-size:16px;border-radius:12px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);padding:0 12px}
+input.txt{width:100%}
+input.txt:focus,.months input:focus{outline:none;border-color:var(--acc);box-shadow:var(--focus)}
+
+/* ---------- buttons ---------- */
 .actions{display:grid;gap:10px;margin:16px 0}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);border-radius:14px;border:1px solid var(--line);background:var(--s2);font-weight:750;cursor:pointer;padding:0 16px;text-align:center;user-select:none;-webkit-user-select:none}
-.btn.big{min-height:60px;font-size:18px}.btn.primary{background:var(--acc);color:#0a0d12;border-color:var(--acc)}
-.btn.danger{color:var(--bad);border-color:rgba(255,77,94,.4)}.btn.icon{min-width:56px;padding:0;font-size:20px}
-.btn:disabled{opacity:.5}
-.link{background:none;border:0;color:var(--acc2);text-decoration:underline;cursor:pointer;padding:0}
-.back{background:none;border:0;color:var(--acc2);font-weight:700;font-size:16px;min-height:44px;padding:0 4px;cursor:pointer}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:var(--tap);border-radius:12px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);font-weight:600;cursor:pointer;padding:0 18px;text-align:center;user-select:none;-webkit-user-select:none;transition:background-color .2s var(--ease),border-color .2s var(--ease),transform .15s var(--ease)}
+@media (hover:hover){.btn:hover{border-color:var(--tx3);background:var(--s2)}.btn.primary:hover{background:var(--acc-h);border-color:var(--acc-h)}}
+.btn:active{transform:scale(.985)}
+.btn.big{min-height:58px;font-size:17px}
+.btn.primary{background:var(--acc);color:var(--acc-tx);border-color:var(--acc)}
+.btn.danger{color:var(--bad);border-color:var(--bad-soft);background:var(--s1)}
+.btn.icon{min-width:56px;padding:0;font-size:18px}
+.btn:disabled{opacity:.45;cursor:default}
+.link,a.ext{color:var(--acc);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--acc-line)}
+.link{background:none;border:0;cursor:pointer;padding:0;font-size:inherit}
+@media (hover:hover){.link:hover,a.ext:hover{text-decoration-color:var(--acc)}}
+a.ext{white-space:nowrap}
+.back{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--tx2);font-weight:600;font-size:15px;min-height:44px;padding:0 4px;cursor:pointer}
+.back:hover{color:var(--tx)}
 .visually-hidden{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
-details.guide summary{cursor:pointer;font-weight:750;min-height:32px;list-style:none}
+
+/* ---------- disclosure ---------- */
+details.guide summary{cursor:pointer;font-weight:600;min-height:36px;list-style:none;display:flex;align-items:center;gap:8px}
 details.guide summary::-webkit-details-marker{display:none}
-details.guide summary::after{content:"＋";float:right;color:var(--tx2)}details.guide[open] summary::after{content:"－"}
-.guide ul{padding-left:20px;margin:8px 0}.guide li{margin:4px 0}
-.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.kv:last-child{border-bottom:0}.kv span{color:var(--tx2)}.kv b{text-align:right}
+details.guide summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:1.75px solid var(--tx3);border-bottom:1.75px solid var(--tx3);transform:rotate(45deg) translateY(-2px);transition:transform .25s var(--ease)}
+details.guide[open] summary::after{transform:rotate(225deg) translateY(-2px)}
+.guide ul,.guide ol{padding-left:20px;margin:8px 0}.guide li{margin:5px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}.kv span{color:var(--tx2)}.kv b{text-align:right;font-weight:600}
+
+/* ---------- video ---------- */
 .stage{position:relative;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
 .stage video{display:block;width:100%;max-height:62vh;background:#000}
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.hud{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 8px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
-.rec-timer{position:absolute;right:10px;top:10px;background:var(--bad);color:#fff;border-radius:8px;padding:4px 10px;font-weight:800}
+.hud{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.62);color:#fff;border-radius:6px;padding:4px 8px;font:500 11px var(--mono);font-variant-numeric:tabular-nums;pointer-events:none}
+.rec-timer{position:absolute;right:10px;top:10px;background:var(--bad);color:#fff;border-radius:8px;padding:4px 10px;font:600 13px var(--mono)}
 .controls{display:flex;gap:8px;align-items:center;margin:10px 0}.controls .speeds{flex:1}
 input[type=range]{width:100%;accent-color:var(--acc);min-height:36px}
-.toggles{display:flex;gap:18px;color:var(--tx2);font-size:14px;margin:2px 0 6px}.toggles input{accent-color:var(--acc);width:20px;height:20px;vertical-align:middle}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
-.chip{flex:none;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--s1);padding:0 14px;font-size:14px;font-weight:650;cursor:pointer;white-space:nowrap}
-.chip.key{border-color:var(--acc);color:var(--acc)}.chip.on{background:var(--acc);color:#0a0d12}
-.progress{height:14px;background:var(--bg);border-radius:999px;overflow:hidden;border:1px solid var(--line)}#procBar{height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .2s}
-.summary{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
-.ring{--p:0;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c,var(--acc)) calc(var(--p)*1%),var(--bg) 0);position:relative}
-.ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--s1)}
-.ring b{position:relative;font-size:30px;font-weight:900}.ring small{position:absolute;bottom:18px;font-size:10px;color:var(--tx2)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.stat{background:var(--bg);border-radius:12px;padding:8px;text-align:center}.stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em}
-.fix{border-left:4px solid var(--acc);background:rgba(198,255,61,.08);padding:10px 12px;border-radius:10px;margin-top:12px}
-.fix b{color:var(--acc);display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
-.drill{border-left:4px solid var(--acc2);background:rgba(61,224,255,.07);padding:10px 12px;border-radius:10px;margin-top:8px;font-size:14px}
-.drill b{color:var(--acc2)}
-.verdict{font-size:22px;font-weight:900;letter-spacing:.02em}
+.toggles{display:flex;gap:18px;color:var(--tx2);font-size:14px;margin:2px 0 6px}
+.toggles input{accent-color:var(--acc);width:20px;height:20px;vertical-align:middle}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 1px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:38px;border-radius:999px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);padding:0 14px;font-size:14px;font-weight:550;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease)}
+@media (hover:hover){.chip:hover{border-color:var(--tx3)}}
+.chip.key{border-color:var(--acc-line);color:var(--acc)}
+.chip.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+
+/* ---------- progress ---------- */
+.progress{height:8px;background:var(--s2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+#procBar{height:100%;width:0;background:var(--acc);transition:width .2s var(--ease)}
+
+/* ---------- results ---------- */
+.summary{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.ring{--p:0;width:100px;height:100px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c,var(--acc)) calc(var(--p)*1%),var(--s3) 0);position:relative}
+.ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--s1)}
+.ring b{position:relative;font-size:32px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--tx)}
+.ring small{position:absolute;bottom:20px;font:500 10px var(--mono);color:var(--tx3)}
+.verdict{font-size:20px;font-weight:650;letter-spacing:-.02em}
+.fix{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--acc-soft);padding:11px 13px;border-radius:10px;margin-top:12px;line-height:1.5}
+.fix b{color:var(--acc);display:block;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+.drill{border:1px solid var(--line);background:var(--s2);padding:11px 13px;border-radius:10px;margin-top:8px;font-size:14px;line-height:1.5}
+.drill b{color:var(--tx)}
 .v-pass{color:var(--ok)}.v-warn{color:var(--warn)}.v-fail{color:var(--bad)}.v-na,.v-info{color:var(--tx2)}
-.item{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);margin:10px 0;overflow:hidden}
-.item>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:64px}
+.crow b.v-pass,.crow b.v-warn,.crow b.v-fail{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:6px}
+.crow b.v-pass{background:var(--ok-soft)}.crow b.v-warn{background:var(--warn-soft)}.crow b.v-fail{background:var(--bad-soft)}
+.crow b.v-info{font-weight:600}
+.item{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);margin:10px 0;overflow:hidden;box-shadow:var(--shadow);transition:border-color .2s var(--ease)}
+.item[open]{border-color:var(--line2)}
+.item>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:68px}
 .item>summary::-webkit-details-marker{display:none}
-.badge{min-width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-weight:900;font-size:20px;background:var(--bg)}
-.item .meta{flex:1;min-width:0}.item .meta b{display:block}.item .meta span{font-size:13px;color:var(--tx2)}
-.item .body{padding:0 14px 14px}
-.phases{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:6px 0 4px;font-size:11px;font-weight:800;color:#0a0d12}
-.phases div{display:grid;place-items:center;min-width:28px}.ph0{background:var(--acc)}.ph1{background:var(--acc2)}.ph2{background:#b18cff}
-.checks{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
-.checks td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}.checks td:first-child{width:26px}.checks td:last-child{text-align:right;white-space:nowrap;font-weight:800}
-.checks .val{color:var(--tx2);font-size:13px}
-.metrics{margin-top:10px}
-.warn{color:var(--warn);font-size:14px}.err{border-color:rgba(255,77,94,.5)}
-.err h3{color:var(--bad);margin:0 0 8px}
-.prose h3{margin:16px 0 6px}.prose h3:first-child{margin-top:0}.prose ul{padding-left:20px}.prose li{margin:6px 0}
-.prose code{background:var(--bg);padding:1px 5px;border-radius:5px}
-.hist{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
-.hist .meta{flex:1;min-width:0}.hist .meta span{display:block;font-size:13px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
+.item>summary .hint:last-child{display:inline-block;transition:transform .25s var(--ease)}
+.item[open]>summary .hint:last-child{transform:rotate(90deg)}
+.badge{min-width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:20px;letter-spacing:-.03em;background:var(--s2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.item .meta{flex:1;min-width:0}.item .meta b{display:block;font-weight:650}
+.item .meta span{font-size:13.5px;color:var(--tx2);line-height:1.4;display:block;margin-top:2px}
+.item .body{padding:2px 14px 16px;border-top:1px solid var(--line)}
+.phases{display:flex;height:24px;border-radius:6px;overflow:hidden;margin:12px 0 4px;font:600 11px var(--mono);color:#fff}
+.phases div{display:grid;place-items:center;min-width:28px}
+.ph0{background:var(--acc)}.ph1{background:var(--tx2)}.ph2{background:var(--ch-speed)}
+.warn{color:var(--warn);font-size:14px}
+.err{border-color:var(--bad-soft)}.err h3{color:var(--bad);margin:0 0 8px}
+.prose h3{margin:18px 0 6px}.prose h3:first-child{margin-top:0}
+.prose ul,.prose ol{padding-left:20px}.prose li{margin:6px 0}
+.prose p{line-height:1.6}
+.prose code{background:var(--s2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font:12.5px var(--mono)}
+.checklist{margin:8px 0 2px}
+.crow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid var(--line);font-size:15px}
+.crow:first-child{border-top:0}
+.stats1{margin-top:10px;display:grid;gap:8px;font-size:14px}
+.stats1>div{background:var(--s2);border-radius:10px;padding:8px 10px}
+p.cam{font-size:13px}
+
+/* ---------- history and archive ---------- */
+.hist{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.hist .meta{flex:1;min-width:0}.hist .meta b{font-weight:650}
+.hist .meta span{display:block;font-size:13px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
 .hist button{min-height:44px;min-width:44px;border-radius:12px;border:1px solid var(--line);background:var(--s2);cursor:pointer}
-.hist button.confirm{background:var(--bad);color:#fff}
-svg.trend{width:100%;height:auto;display:block}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(10,13,18,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
-.tabs button{min-height:64px;border:0;background:none;color:var(--tx2);font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
-.tabs button span{font-size:12px;font-weight:700}.tabs button.active{color:var(--acc)}
-.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;opacity:0;transition:.2s;z-index:9;max-width:90vw;pointer-events:none}
-.toast.show{opacity:1;transform:translateX(-50%)}
-@media (min-width:640px){.mode-grid{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
-.checklist{margin:4px 0 2px}.crow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}.crow:first-child{border-top:0}.crow b{font-size:14px}
-.stats1{margin-top:10px;display:grid;gap:8px;font-size:14px}.stats1>div{background:var(--bg);border-radius:10px;padding:8px 10px}
-a.ext{color:var(--acc2);white-space:nowrap}
-.card.cam .chips{padding-bottom:0}
-button.hist{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;cursor:pointer}
-hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+button.hist{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;cursor:pointer;transition:background-color .2s var(--ease)}
+button.hist:last-child{border-bottom:0}
+@media (hover:hover){button.hist:hover{background:var(--s2)}}
+svg.trend{width:100%;height:auto;display:block;margin-top:6px}
 svg.trend g.pt{cursor:pointer}
-.num.wide{flex:1}
-.figs{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0}@media(min-width:560px){.figs{grid-template-columns:repeat(2,1fr)}}
-svg.schem{width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;display:block}
-.tpoints{padding-left:18px}.tpoints li{margin:10px 0;line-height:1.5}
-#s-technique .chips{position:sticky;top:58px;background:var(--bg);z-index:2}
-.seg.four button{font-size:13px;padding:0 3px}
-.months{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px;color:var(--tx2)}.months input{width:76px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 10px}h3.sec{margin:0 0 10px}
-input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;box-sizing:border-box}#syncCard h3{margin:0 0 6px}#syncCard .actions{flex-wrap:wrap}
+svg.trend g.pt:focus-visible{outline:none}
+svg.trend g.pt:focus-visible circle:last-of-type{stroke-width:4}
+h3.sec{margin:0 0 12px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);display:flex;gap:8px;align-items:center}
+.chart b{font-weight:650}
+hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
+.months{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px;color:var(--tx2);font-size:14px}
+.months input{width:80px;min-height:44px}
+#syncCard .actions{flex-wrap:wrap}
+
+/* ---------- technique drawings (colors follow the theme) ---------- */
+.figs{display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0}
+@media(min-width:560px){.figs{grid-template-columns:repeat(2,1fr)}}
+svg.schem{width:100%;height:auto;background:var(--sk-bg);border:1px solid var(--line);border-radius:12px;display:block}
+svg.schem [fill="#c6ff3d"]{fill:var(--sk-hit)}svg.schem [stroke="#c6ff3d"]{stroke:var(--sk-hit)}
+svg.schem [fill="#3de0ff"]{fill:var(--sk-off)}svg.schem [stroke="#3de0ff"]{stroke:var(--sk-off)}
+svg.schem [fill="#ff9f1c"]{fill:var(--sk-mark)}svg.schem [stroke="#ff9f1c"]{stroke:var(--sk-mark)}
+svg.schem [fill="#eef3f8"]{fill:var(--sk-txt)}svg.schem [stroke="#eef3f8"]{stroke:var(--sk-txt)}
+svg.schem [fill="#9aa7b8"]{fill:var(--sk-dim)}svg.schem [stroke="#9aa7b8"]{stroke:var(--sk-dim)}
+svg.schem [fill="#cfd6df"]{fill:var(--sk-rk)}svg.schem [stroke="#cfd6df"]{stroke:var(--sk-rk)}
+svg.schem [fill="#e8ff5a"]{fill:var(--sk-ball)}svg.schem [stroke="#263043"]{stroke:var(--sk-grid)}
+svg.schem [fill="#0a0d12"]{fill:var(--sk-head)}svg.schem [fill="#fff"]{fill:var(--sk-joint)}
+svg.trend [stroke="#263043"]{stroke:var(--line)}svg.trend [fill="#9aa7b8"]{fill:var(--tx3)}svg.trend [fill="#eef3f8"]{fill:var(--tx)}
+svg.trend [stroke="#c6ff3d"]{stroke:var(--ch-score)}svg.trend [stroke="#5ab0ff"]{stroke:var(--ch-speed)}svg.trend [fill="#0a0d12"]{fill:var(--ch-dot)}
+svg.trend text{font-family:var(--mono)}
+.tpoints{padding-left:18px}.tpoints li{margin:10px 0;line-height:1.55}
+#s-technique .chips{position:sticky;top:60px;background:var(--bg);z-index:2;padding-top:8px}
+
+/* ---------- bottom tabs ---------- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bar);border-top:1px solid var(--line);padding:0 max(0px,calc((100vw - 720px)/2)) env(safe-area-inset-bottom);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+.tabs button{position:relative;min-height:64px;border:0;background:none;color:var(--tx3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:color .2s var(--ease)}
+.tabs button svg.i{width:22px;height:22px;vertical-align:0}
+.tabs button span{font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.tabs button.active{color:var(--tx)}
+.tabs button.active::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;border-radius:2px;background:var(--acc)}
+@media (hover:hover){.tabs button:hover{color:var(--tx)}}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);background:var(--tx);color:var(--bg);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .25s var(--ease),transform .25s var(--ease);z-index:9;max-width:90vw;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+@media (min-width:640px){.mode-grid{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}main{padding-top:24px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand" aria-label="FormCheck">FORM<span>CHECK</span></div>
-  <button class="pill" id="offlinePill" data-go="about" type="button">…</button>
+  <div class="brand" aria-label="FormCheck"><span class="mark" data-ic="check" aria-hidden="true"></span>FormCheck</div>
+  <div class="topr">
+    <button class="pill" id="offlinePill" data-go="about" type="button">…</button>
+    <button class="pill round" id="themeBtn" type="button" aria-label="Switch to dark theme"><span data-ic="moon"></span></button>
+  </div>
 </header>
 
 <main id="app">
   <!-- HOME -->
   <section class="screen active" id="s-home" aria-label="Pick a mode">
-    <h1 class="hero">What are we checking today?</h1>
+    <p class="eyebrow">On-device form analysis</p>
+    <h1 class="hero">What are you training today?</h1>
+    <p class="lede">Film a set or a rally. You get a score, a Pass, Warning or Miss for each check, and one fix to work on.</p>
     <h2 class="group-title">Gym</h2>
     <div class="mode-grid" id="gymModes"></div>
     <h2 class="group-title">Tennis</h2>
     <div class="mode-grid" id="tennisModes"></div>
-    <p class="fine">🔒 Your video is analysed on this device and never uploaded. <button class="link" data-go="about" type="button">Privacy &amp; limits</button></p>
+    <p class="fine"><span data-ic="lock"></span><span>Your video is analysed on this device and never uploaded. </span><button class="link" data-go="about" type="button">Privacy &amp; limits</button></p>
   </section>
 
   <!-- SETUP -->
@@ -184,13 +327,13 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
       <p class="hint">One-time download: Lite 5.8 MB, Full 9.4 MB, Heavy 31 MB. Cached on this device afterwards.</p>
     </div>
 
-    <details class="card guide" id="filmGuide" open><summary>📹 Filming guide</summary><div id="filmBody"></div></details>
-    <details class="card guide"><summary>🧮 How scoring works</summary><div id="scoreBody"></div></details>
+    <details class="card guide" id="filmGuide" open><summary><span data-ic="camera"></span>Filming guide</summary><div id="filmBody"></div></details>
+    <details class="card guide"><summary>How scoring works</summary><div id="scoreBody"></div></details>
 
     <div class="actions">
-      <label class="btn primary big" for="fileUpload">⬆️ Upload video</label>
+      <label class="btn primary big" for="fileUpload"><span data-ic="upload"></span>Upload video</label>
       <input id="fileUpload" type="file" accept="video/*" class="visually-hidden">
-      <label class="btn big" for="fileCapture">📱 Film with camera app</label>
+      <label class="btn big" for="fileCapture"><span data-ic="camera"></span>Film with camera app</label>
       <input id="fileCapture" type="file" accept="video/*" capture="environment" class="visually-hidden">
       <button class="btn big" id="btnRecord" type="button">⏺ Record here</button>
     </div>
@@ -226,7 +369,7 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
       </div>
       <p class="warn hidden" id="fpsWarn"></p>
     </div>
-    <div class="actions"><button class="btn primary big" id="btnAnalyze" type="button">⚡ Analyse</button></div>
+    <div class="actions"><button class="btn primary big" id="btnAnalyze" type="button">Analyse</button></div>
   </section>
 
   <!-- PROCESSING -->
@@ -260,7 +403,7 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
     <div class="toggles"><label><input type="checkbox" id="tglSkel" checked> Skeleton</label><label><input type="checkbox" id="tglAngles" checked> Angles</label></div>
     <div class="chips" id="keyChips"></div>
     <div id="resBody"></div>
-    <details class="card guide"><summary>🧮 How scoring works</summary><div id="resScoring"></div></details>
+    <details class="card guide"><summary>How scoring works</summary><div id="resScoring"></div></details>
     <div class="actions"><button class="btn big" data-go="setup" type="button">Analyse another clip</button><button class="btn big" data-go="archive" type="button">Archive</button></div>
   </section>
 
@@ -278,7 +421,7 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
     <div class="chips" id="archModes"></div>
     <div id="archList"></div>
     <div class="card" id="syncCard">
-      <h3>☁️ Sync across devices</h3>
+      <h3><span data-ic="cloud"></span>Sync across devices</h3>
       <p class="hint" id="syncStatus">Not connected. Sessions are saved only in this browser.</p>
       <div id="syncOff">
         <p class="hint">Keeps your sessions (scores, checks, fixes, titles and video file names, never video) in one secret gist on your GitHub, so every phone or browser you connect sees the same History and Archive.</p>
@@ -296,13 +439,13 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
         <div class="actions"><button class="btn big primary" id="btnSyncConnect" type="button">Connect and sync</button></div>
       </div>
       <div id="syncOn" class="hidden">
-        <div class="actions"><button class="btn big" id="btnSyncNow" type="button">🔄 Sync now</button><button class="btn big" id="btnSyncOff" type="button">Disconnect this browser</button></div>
+        <div class="actions"><button class="btn big" id="btnSyncNow" type="button"><span data-ic="refresh"></span>Sync now</button><button class="btn big" id="btnSyncOff" type="button">Disconnect this browser</button></div>
         <p class="hint">Disconnect removes the token from this browser only. Your sessions stay here, and the gist stays on GitHub (delete it at gist.github.com if you want it gone).</p>
       </div>
     </div>
     <div class="actions">
-      <button class="btn big" id="btnExport" type="button">⬇️ Export backup (JSON)</button>
-      <label class="btn big" for="fileImport">⬆️ Import backup</label>
+      <button class="btn big" id="btnExport" type="button"><span data-ic="download"></span>Export backup (JSON)</button>
+      <label class="btn big" for="fileImport"><span data-ic="upload"></span>Import backup</label>
       <input id="fileImport" type="file" accept="application/json,.json" class="visually-hidden">
       <button class="btn big danger" id="btnClearAll" type="button">Delete all sessions</button>
     </div>
@@ -331,7 +474,7 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
   <section class="screen" id="s-about" aria-label="Privacy and limits">
     <h1 class="title">Privacy &amp; limits</h1>
     <div class="card prose">
-      <h3>🔒 Your video never leaves this device</h3>
+      <h3><span data-ic="lock"></span>Your video never leaves this device</h3>
       <p>Pose detection runs in your browser with Google MediaPipe. The app never sends video or frames anywhere: there's no server of ours and no analytics. A Content-Security-Policy in the page lets it connect only to itself, the MediaPipe library on jsDelivr, the model file on Google's storage and, for sync, GitHub's gist API, so even a bug couldn't upload your video elsewhere.</p>
       <p><b>Sync (off unless you connect it):</b> when you paste a GitHub token in Archive › Sync, your analysis results (titles, dates, modes, scores, check results, fixes and the video's file name) are copied to one secret gist on your own GitHub account. Video and frames never sync. A secret gist isn't listed or searchable, but it isn't encrypted, so anyone with its link can read it. The token is stored in this browser until you tap Disconnect.</p>
       <p>The only downloads are the pose library (from jsDelivr) and the model (from Google). Those servers see an ordinary download request from your device, never your video. After your first analysis (or tapping "Download for offline use" below) they're cached, and with the included <code>sw.js</code> the whole app then works offline.</p>
@@ -340,7 +483,7 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
       <div class="kv"><span>Pose model cache</span><b id="modelStatus">checking…</b></div>
       <div class="actions"><button class="btn" id="btnOffline" type="button">Download for offline use</button></div>
       <p class="hint">Downloads the pose library (≈14 MB) and your selected model once, so the app works with no connection. This also happens automatically the first time you analyse a clip.</p>
-      <h3>⚠️ Honest limits</h3>
+      <h3><span data-ic="alert"></span>Honest limits</h3>
       <ul>
         <li>This is a coaching heuristic built on 2D video pose estimates (with the model's rough 3D guess for rotation). It is not medical advice and not force-plate, motion-capture or radar truth.</li>
         <li>"Centre of mass" is approximated by the midpoint of your hips. Real weight transfer needs force plates; this tracks where your hips go relative to your feet.</li>
@@ -356,10 +499,10 @@ input.txt{width:100%;min-height:52px;font-size:16px;border-radius:12px;border:1p
 </main>
 
 <nav class="tabs" aria-label="Main">
-  <button type="button" data-tab="home" class="active">🏋️<span>Train</span></button>
-  <button type="button" data-tab="history">📈<span>History</span></button>
-  <button type="button" data-tab="archive">🗂️<span>Archive</span></button>
-  <button type="button" data-tab="technique">📐<span>Technique</span></button>
+  <button type="button" data-tab="home" class="active"><span data-ic="activity"></span><span>Train</span></button>
+  <button type="button" data-tab="history"><span data-ic="chart"></span><span>History</span></button>
+  <button type="button" data-tab="archive"><span data-ic="archive"></span><span>Archive</span></button>
+  <button type="button" data-tab="technique"><span data-ic="book"></span><span>Technique</span></button>
 </nav>
 <video id="workVideo" playsinline muted preload="auto" aria-hidden="true" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1844,16 +1987,53 @@ document.addEventListener('click', e => {
 function renderHome() {
   for (const [g, el] of [['gym', '#gymModes'], ['tennis', '#tennisModes']]) {
     $(el).innerHTML = FC.MODES.filter(m => m.group === g).map(m => `
-      <button class="mode" type="button" data-mode="${m.id}"><span class="ic">${m.icon}</span><b>${esc(m.name)}</b>
+      <button class="mode" type="button" data-mode="${m.id}"><span class="ic">${ic(MODE_IC[m.id] || 'activity')}</span><b>${esc(m.name)}</b>
       <small>${m.sub ? esc(m.sub) : m.analyzer === 'reps' ? 'Reps, tempo, form' : m.analyzer === 'footwork' ? 'Split step, recovery' : m.analyzer === 'serve' ? 'Flat, slice or kick' : 'Weight transfer, kinetic chain'}</small></button>`).join('');
   }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = FC.modeById(b.dataset.mode); go('setup'); });
 
+
+/* ---------------- icons: one line-icon set (Lucide-style, drawn inline, no downloads) ---------------- */
+const ICONS = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  camera: '<path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.94a.5.5 0 0 0-.76-.43L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  dumbbell: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.37-6.37a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/>',
+  press: '<path d="m18 9-6-6-6 6M12 3v14M5 21h14"/>',
+  squat: '<path d="M12 2v20M8 18l4 4 4-4M8 6l4-4 4 4"/>',
+  ball: '<circle cx="12" cy="12" r="10"/><path d="M6 4.9c2.6 2.4 4 5 4 7.1s-1.4 4.7-4 7.1M18 4.9c-2.6 2.4-4 5-4 7.1s1.4 4.7 4 7.1"/>',
+  slice: '<path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>',
+  serve: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  move: '<path d="M12 2v20M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3"/>'
+};
+function ic(name) { return ICONS[name] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>` : ''; }
+const MODE_IC = { curl: 'dumbbell', triceps: 'dumbbell', row: 'dumbbell', press: 'press', bench: 'press', squat: 'squat', forehand: 'ball', backhand: 'ball', slice: 'slice', serve: 'serve', footwork: 'move' };
+function paintIcons(root) { (root || document).querySelectorAll('[data-ic]').forEach(el => { if (!el.firstElementChild) el.innerHTML = ic(el.dataset.ic); }); }
+function applyTheme(t) {
+  t = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0f1013' : '#f7f7f4';
+  const b = document.getElementById('themeBtn');
+  if (b) { b.innerHTML = ic(t === 'dark' ? 'sun' : 'moon'); b.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+}
+
 /* ---------------- setup ---------------- */
 function setSeg(container, value) { container.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v ?? b.dataset.unit ?? b.dataset.r) == String(value))); }
 function renderSetup() {
-  $('#setupTitle').textContent = `${mode.icon} ${mode.name}`;
+  $('#setupTitle').textContent = mode.name;
   setSeg($('#unitSeg'), settings.unit);
   $('#ftinRow').classList.toggle('hidden', settings.unit !== 'ftin');
   $('#cmRow').classList.toggle('hidden', settings.unit !== 'cm');
@@ -2236,7 +2416,7 @@ function analysisHTML(st, live) {
   if (st.camera) h += `<p class="hint cam">Camera: <b>${esc(CAM_NAME[st.camera.view])}</b> ${st.camera.auto ? (st.camera.sure ? '(auto-detected)' : '(auto-detected, best guess: pick the angle on the setup screen next time if this is wrong)') : '(you picked this)'}</p>`;
   if (st.skipped) h += `<p class="hint">${esc(st.skipped)}</p>`;
   for (const it of st.items || []) h += itemHTML(it, live);
-  if (st.notes && st.notes.length) h += `<details class="card guide"><summary>ℹ️ About this analysis</summary><ul class="hint">${st.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`;
+  if (st.notes && st.notes.length) h += `<details class="card guide"><summary>${ic('info')}About this analysis</summary><ul class="hint">${st.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`;
   return h;
 }
 function itemHTML(it, live) {
@@ -2262,7 +2442,7 @@ let liveId = null, liveMeta = null;
 function renderResults() {
   const p = $('#player'); if (p.src !== clip.url) { p.src = clip.url; p.load(); }
   p.currentTime = clip.start;
-  $('#resTitle').textContent = clip.title || `${mode.icon} ${mode.name}`;
+  $('#resTitle').textContent = clip.title || mode.name;
   $('#resScoring').innerHTML = scoringHTML(mode);
   const st = toStored(result, liveMeta || {});
   $('#resBody').innerHTML = analysisHTML(st, true);
@@ -2419,23 +2599,23 @@ function renderHistory() {
   const used = modesWith(h);
   if (histFilter !== 'all' && !used.some(m => m.id === histFilter)) histFilter = 'all';
   $('#histModes').innerHTML = [`<button type="button" class="chip${histFilter === 'all' ? ' on' : ''}" data-hf="all">All</button>`]
-    .concat(used.map(m => `<button type="button" class="chip${histFilter === m.id ? ' on' : ''}" data-hf="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
+    .concat(used.map(m => `<button type="button" class="chip${histFilter === m.id ? ' on' : ''}" data-hf="${m.id}">${esc(m.name)}</button>`)).join('');
   const since = histMonths > 0 ? (() => { const d = new Date(); d.setMonth(d.getMonth() - histMonths); return d.toISOString(); })() : '';
   $('#histAll').classList.toggle('on', !histMonths);
   const chartFor = m => {
     const list = h.filter(e => FC.modeById(e.mode) === m && e.date >= since).sort((a, b) => a.date.localeCompare(b.date));
     if (!list.length) return '';
-    let out = trendSVG(list, `${m.icon} ${m.name}: score`);
+    let out = trendSVG(list, `${m.name}: score`);
     const sp = list.filter(e => e.summary && e.summary.handSpeedKmh != null);
     if (sp.length) {
       const top = Math.max(...sp.map(e => e.summary.handSpeedKmh));
-      out += trendSVG(sp, `${m.icon} ${m.name}: average wrist speed (km/h)`, { get: e => e.summary.handSpeedKmh, max: Math.max(20, Math.ceil(top * 1.25 / 10) * 10), unit: ' km/h', what: 'hand speed',
+      out += trendSVG(sp, `${m.name}: average wrist speed (km/h)`, { get: e => e.summary.handSpeedKmh, max: Math.max(20, Math.ceil(top * 1.25 / 10) * 10), unit: ' km/h', what: 'hand speed',
         note: 'Wrist speed at contact, measured from the video (not racket speed). Only compare sessions filmed the same way: same distance, angle and frame rate.' });
     }
     return `<div class="chart">${out}</div>`;
   };
   const shown = histFilter === 'all' ? used : used.filter(m => m.id === histFilter);
-  const sections = [['tennis', '🎾 Tennis'], ['gym', '🏋️ Gym']].map(([g, name]) => {
+  const sections = [['tennis', ic('ball') + 'Tennis'], ['gym', ic('dumbbell') + 'Gym']].map(([g, name]) => {
     const charts = shown.filter(m => m.group === g).map(chartFor).filter(Boolean);
     return charts.length ? `<div class="card"><h3 class="sec">${name}</h3>${charts.join('<hr class="sep">')}</div>` : '';
   }).join('');
@@ -2448,7 +2628,7 @@ function renderArchive() {
   const used = modesWith(h);
   if (archFilter !== 'all' && !used.some(m => m.id === archFilter)) archFilter = 'all';
   $('#archModes').innerHTML = [`<button type="button" class="chip${archFilter === 'all' ? ' on' : ''}" data-af="all">All</button>`]
-    .concat(used.map(m => `<button type="button" class="chip${archFilter === m.id ? ' on' : ''}" data-af="${m.id}">${m.icon} ${esc(m.name)}</button>`)).join('');
+    .concat(used.map(m => `<button type="button" class="chip${archFilter === m.id ? ' on' : ''}" data-af="${m.id}">${esc(m.name)}</button>`)).join('');
   const list = h.filter(e => archFilter === 'all' || FC.modeById(e.mode) && FC.modeById(e.mode).id === archFilter).sort((a, b) => b.date.localeCompare(a.date));
   $('#archList').innerHTML = list.length ? `<div class="card" style="padding:0">${list.map(e => `<button type="button" class="hist" data-open="${esc(e.id)}">
     <div class="badge" style="color:${scoreColor(e.score)}">${e.score == null ? '—' : e.score}</div>
@@ -2461,7 +2641,7 @@ function openSession(id) {
   openId = id; go('session');
   const m = FC.modeById(e.mode);
   $('#sessTitle').value = e.title || entryTitle(e);
-  $('#sessMeta').textContent = `${m ? m.icon + ' ' : ''}${e.modeName} · analysed ${new Date(e.date).toLocaleString()}`;
+  $('#sessMeta').textContent = `${e.modeName} · analysed ${new Date(e.date).toLocaleString()}`;
   const f = e.file;
   $('#sessFile').innerHTML = f ? `<b>Original video:</b> ${esc(f.name || 'unnamed')}${f.lastModified ? ` · file date ${esc(new Date(f.lastModified).toLocaleString())}` : ''}${f.duration ? ` · ${f1(f.duration)} s` : ''}${f.start ? ` (analysed from ${f1(f.start)} s)` : ''}<br><span class="hint">Search your Photos/Gallery for this name or date. Some phones show the upload time as the file date.</span>`
     : '<span class="hint">No video details were saved for this session.</span>';
@@ -2633,9 +2813,11 @@ $('#btnOffline').addEventListener('click', async e => {
   } catch (err) { b.textContent = 'Download for offline use'; toast(err.message, 6000); }
   b.disabled = false; renderAbout(); updatePill();
 });
+$('#themeBtn').addEventListener('click', () => { settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(settings.theme); });
 window.addEventListener('online', updatePill); window.addEventListener('offline', updatePill);
 
 /* ---------------- boot ---------------- */
+applyTheme(settings.theme); paintIcons();
 renderHome();
 setSyncStatus(); syncNow(true);
 initSW().then(updatePill);
@@ -2709,7 +2891,7 @@ const FIG = {
   }
 };
 const TECH = [
-  { id: 'fh', title: '🎾 Forehand', intro: 'Drawn for a right-hander seen from the side, hitting to the right. Left-handers: mirror everything (swap left and right). Lime = your right (hitting) side, blue = your left side.',
+  { id: 'fh', title: 'Forehand', intro: 'Drawn for a right-hander seen from the side, hitting to the right. Left-handers: mirror everything (swap left and right). Green = your right (hitting) side, blue = your left side.',
     figs: ['fhLoad', 'fhContact'],
     points: [
       ['1 · Unit turn and coil', 'Turn your shoulders and hips together as one unit, with your left hand on the racket throat. Let your shoulders turn a little further than your hips, so your body is wound up like a spring. The app wants at least 10° of difference between your hip line and shoulder line at the end of the backswing.'],
@@ -2719,7 +2901,7 @@ const TECH = [
       ['5 · Contact in front, low to high, weight forward, head still', 'Hit the ball well in front of you: your right hand at least 10 cm ahead of your left (front) hip. The racket comes up from below the ball (your hand rises at least 8 cm into contact). Your hips move at least 8 cm toward the net from the backswing to contact. Keep your head still (moving under 8 cm) and look at the contact point.'],
       ['Finish', 'Your right hand ends above shoulder height, wrapped over your left shoulder, and you stay upright (leaning 20° or less).']
     ] },
-  { id: 'bh', title: '🎾 Backhand (one- or two-handed)', intro: 'Drawn for a right-hander (two-handed) seen from the side. On a backhand your right side is in front: right foot forward, left foot back. Left-handers: mirror it.',
+  { id: 'bh', title: 'Backhand (one- or two-handed)', intro: 'Drawn for a right-hander (two-handed) seen from the side. On a backhand your right side is in front: right foot forward, left foot back. Left-handers: mirror it.',
     figs: ['bhContact'],
     points: [
       ['Grip is detected for you', 'If your hands stay together through contact (wrists within about 20 cm), the app treats the swing as two-handed. If your left hand lets go and moves away (more than about 32 cm), it\'s one-handed. In between, the swing says "grip unclear".'],
@@ -2728,7 +2910,7 @@ const TECH = [
       ['Hips → shoulders → arms', 'The same whip as the forehand: hips turn first, then shoulders, then arms. Two-handers keep the hands together so the arms move as one unit.'],
       ['Finish', 'Finish high, with the racket up near your right shoulder, and stay balanced.']
     ] },
-  { id: 'slice', title: '🔪 Backhand slice', intro: 'Drawn for a right-hander seen from the side. Left-handers: mirror it.',
+  { id: 'slice', title: 'Backhand slice', intro: 'Drawn for a right-hander seen from the side. Left-handers: mirror it.',
     figs: ['slice'],
     points: [
       ['Start high', 'Take the racket back above the ball, about shoulder height, with your shoulders turned sideways.'],
@@ -2737,7 +2919,7 @@ const TECH = [
       ['Extend through', 'Keep the racket moving toward your target for at least 25 cm after contact, before it rises. Imagine hitting through three balls in a row.'],
       ['Legs and weight', 'Bend your right (front) knee to 150° or less, step in and let your weight move forward. Your left arm goes back for balance.']
     ] },
-  { id: 'serve', title: '🚀 Serve', intro: 'Drawn for a right-hander seen from the side, serving to the right. Your left arm tosses and your right arm hits. Left-handers: mirror it.',
+  { id: 'serve', title: 'Serve', intro: 'Drawn for a right-hander seen from the side, serving to the right. Your left arm tosses and your right arm hits. Left-handers: mirror it.',
     figs: ['trophy', 'serveContact'],
     points: [
       ['Toss', 'Your left arm (tossing arm) lifts straight up and stays up: elbow 160° or more, hand above your head.'],
@@ -2747,7 +2929,7 @@ const TECH = [
       ['Landing', 'Land on your left (front) foot inside the court and stay upright (leaning 25° or less).'],
       ['Slice and kick', 'Slice: brush around the side of the ball. Kick: brush up the back of the ball so it rolls off the strings. The camera can\'t see the racket face or spin, so the app gives you a self-check cue for these.']
     ] },
-  { id: 'rally', title: '👟 Rally / footwork', intro: 'Seen from above, from behind the baseline.',
+  { id: 'rally', title: 'Rally / footwork', intro: 'Seen from above, from behind the baseline.',
     figs: ['rally'],
     points: [
       ['1 · Split step', 'A small hop onto both feet just as your opponent hits (in the air for about 0.06–0.45 s).'],
@@ -2771,7 +2953,7 @@ function renderTechnique() {
     TECH.map(t => `<div class="card prose" id="tech-${t.id}"><h3>${t.title}</h3><p class="hint">${esc(t.intro)}</p>
       <div class="figs">${t.figs.map(f => FIG[f]()).join('')}</div>
       <ul class="tpoints">${t.points.map(([h, b]) => `<li><b>${esc(h)}</b><br>${esc(b)}</li>`).join('')}</ul></div>`).join('') +
-    `<div class="card prose" id="tech-scoring"><h3>🧮 How scoring works (all modes)</h3>${scoringCommonHTML()}</div>`;
+    `<div class="card prose" id="tech-scoring"><h3>How scoring works (all modes)</h3>${scoringCommonHTML()}</div>`;
   el.dataset.done = '1';
 }
 document.addEventListener('click', e => { const j = e.target.closest('[data-tj]'); if (j) { const t = document.getElementById('tech-' + j.dataset.tj); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
