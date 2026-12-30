@@ -256,6 +256,7 @@ svg.trend text{font-family:var(--mono)}
 
 @media (min-width:640px){.mode-grid{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}main{padding-top:24px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.recbar{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin:16px 0}#recPreview.mirror{transform:scaleX(-1)}
 
 </style>
 </head>
@@ -333,11 +334,10 @@ svg.trend text{font-family:var(--mono)}
     <div class="actions">
       <label class="btn primary big" for="fileUpload"><span data-ic="upload"></span>Upload video</label>
       <input id="fileUpload" type="file" accept="video/*" class="visually-hidden">
-      <label class="btn big" for="fileCapture"><span data-ic="camera"></span>Film with camera app</label>
-      <input id="fileCapture" type="file" accept="video/*" capture="environment" class="visually-hidden">
-      <button class="btn big" id="btnRecord" type="button">⏺ Record here</button>
+      <button class="btn big" id="btnRecord" type="button"><span data-ic="camera"></span>Record</button>
+      <input id="fileCapture" type="file" accept="video/*" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true">
     </div>
-    <p class="hint center">Up to 60 seconds. "Film with camera app" usually gives the best quality and frame rate.</p>
+    <p class="hint center">Up to 60 seconds. Record opens your camera here, and you can switch between the front and back camera before you start.</p>
   </section>
 
   <!-- RECORD -->
@@ -345,7 +345,7 @@ svg.trend text{font-family:var(--mono)}
     <button class="back" id="recBack" type="button">‹ Back</button>
     <div class="stage"><video id="recPreview" playsinline muted autoplay></video><div class="rec-timer" id="recTimer">0:00 / 1:00</div></div>
     <p class="hint center" id="recInfo">Camera needs HTTPS (or localhost). Nothing is uploaded: the recording stays in this tab.</p>
-    <div class="actions"><button class="btn primary big" id="recToggle" type="button">● Start recording</button></div>
+    <div class="recbar"><button class="btn big" id="recFlip" type="button" aria-label="Switch to front camera"><span data-ic="flip"></span><span id="recFlipTxt">Front camera</span></button><button class="btn primary big" id="recToggle" type="button">● Start recording</button></div>
   </section>
 
   <!-- TRIM / CONFIRM -->
@@ -2017,6 +2017,7 @@ const ICONS = {
   ball: '<circle cx="12" cy="12" r="10"/><path d="M6 4.9c2.6 2.4 4 5 4 7.1s-1.4 4.7-4 7.1M18 4.9c-2.6 2.4-4 5-4 7.1s1.4 4.7 4 7.1"/>',
   slice: '<path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>',
   serve: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  flip: '<path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3M6 2l3 3-3 3"/>',
   move: '<path d="M12 2v20M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3"/>'
 };
 function ic(name) { return ICONS[name] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>` : ''; }
@@ -2188,17 +2189,34 @@ function estimateFps(video) {
 
 /* ---------------- recording (MediaRecorder; needs HTTPS) ---------------- */
 let stream = null, rec = null, recChunks = [], recT0 = 0, recTimer = null, recDiscard = false;
+function camFacing() { return settings.facing === 'user' ? 'user' : 'environment'; }
+async function openCamera() {
+  const facing = camFacing();
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: mode.group === 'tennis' ? 60 : 30 } };
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { exact: facing } }, base) }); }
+  catch (e) { if (e.name === 'NotAllowedError') throw e; stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { ideal: facing } }, base) }); }
+  const p = $('#recPreview'); p.srcObject = stream; p.classList.toggle('mirror', facing === 'user');
+  const s = stream.getVideoTracks()[0].getSettings();
+  $('#recInfo').textContent = `${facing === 'user' ? 'Front' : 'Back'} camera: ${s.width || '?'}×${s.height || '?'} at ${s.frameRate ? Math.round(s.frameRate) : '?'} fps. Nothing is uploaded; the recording stays in this tab.`;
+  $('#recFlipTxt').textContent = facing === 'user' ? 'Back camera' : 'Front camera';
+  $('#recFlip').setAttribute('aria-label', facing === 'user' ? 'Switch to back camera' : 'Switch to front camera');
+}
 $('#btnRecord').addEventListener('click', async () => {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-    toast('Recording in the browser needs HTTPS (GitHub Pages/Vercel are fine) and a recent browser. Use "Film with camera app" instead.', 6000); return;
+    // this browser can't record in the page: open the phone's own camera instead
+    const inp = $('#fileCapture'); inp.setAttribute('capture', camFacing()); inp.click(); return;
   }
   go('record');
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: mode.group === 'tennis' ? 60 : 30 } } });
-    $('#recPreview').srcObject = stream;
-    const s = stream.getVideoTracks()[0].getSettings();
-    $('#recInfo').textContent = `Camera: ${s.width || '?'}×${s.height || '?'} at ${s.frameRate ? Math.round(s.frameRate) : '?'} fps. Nothing is uploaded; the recording stays in this tab.`;
-  } catch (e) { toast('Camera not available: ' + (e.name === 'NotAllowedError' ? 'permission denied.' : e.message)); go('setup'); }
+  try { await openCamera(); }
+  catch (e) { toast('Camera not available: ' + (e.name === 'NotAllowedError' ? 'permission denied. Allow camera access for this site in your browser settings.' : e.message), 6000); go('setup'); }
+});
+$('#recFlip').addEventListener('click', async () => {
+  if (rec && rec.state === 'recording') return;
+  settings.facing = camFacing() === 'user' ? 'environment' : 'user'; saveSettings();
+  $('#recFlip').disabled = true;
+  try { await openCamera(); } catch (e) { toast('Could not switch camera: ' + e.message, 5000); settings.facing = camFacing() === 'user' ? 'environment' : 'user'; saveSettings(); try { await openCamera(); } catch (e2) { /* */ } }
+  $('#recFlip').disabled = false;
 });
 $('#recBack').addEventListener('click', () => go('setup'));
 function pickMime() {
@@ -2213,13 +2231,13 @@ $('#recToggle').addEventListener('click', () => {
   rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6e6 } : undefined);
   rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
   rec.onstop = () => {
-    clearInterval(recTimer); $('#recToggle').textContent = '● Start recording';
+    clearInterval(recTimer); $('#recToggle').textContent = '● Start recording'; $('#recFlip').disabled = false;
     const type = rec.mimeType || mime || 'video/webm';
     const file = new File(recChunks, `recording.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
     recChunks = []; stopCamera(); if (!recDiscard && file.size) loadClip(file);
   };
   rec.start(500); recT0 = performance.now();
-  $('#recToggle').textContent = '■ Stop';
+  $('#recToggle').textContent = '■ Stop'; $('#recFlip').disabled = true;
   recTimer = setInterval(() => {
     const s = (performance.now() - recT0) / 1000;
     $('#recTimer').textContent = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} / 1:00`;
